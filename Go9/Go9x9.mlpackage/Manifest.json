@@ -1,0 +1,18 @@
+{
+    "fileFormatVersion": "1.0.0",
+    "itemInfoEntries": {
+        "8F07D046-835C-4B5E-B09F-471681EB152E": {
+            "author": "com.apple.CoreML",
+            "description": "KataGo Core ML Model",
+            "name": "model.mlmodel",
+            "path": "com.apple.CoreML/model.mlmodel"
+        },
+        "9C16FDEC-EA3F-484A-8EBB-8D1D606ED0E8": {
+            "author": "com.apple.CoreML",
+            "description": "Model Weights",
+            "name": "weights",
+            "path": "com.apple.CoreML/weights"
+        }
+    },
+    "rootModelIdentifier": "8F07D046-835C-4B5E-B09F-471681EB152E"
+}
