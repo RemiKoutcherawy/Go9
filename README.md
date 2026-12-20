@@ -6,6 +6,13 @@ Jeu de Go 9×9 contre l'ordinateur, pour iPhone et iPad.
 Vous jouez Noir. Le handicap s'ajuste après chaque partie : il baisse si vous gagnez et monte si vous perdez.
 Tout se passe sur l'appareil, sans connexion.
 
+## Assistance
+
+Une question ou un problème ? Écrivez à remi.koutcherawy@gmail.com
+ou ouvrez un [ticket sur GitHub](https://github.com/RemiKoutcherawy/Go9/issues).
+
+Go9 ne collecte aucune donnée : voir la [politique de confidentialité](CONFIDENTIALITE.md).
+
 ## Fonctions
 
 - **Rang indicatif** de 6 kyu (5 pierres de handicap, komi 0,5) à 1 kyu (partie égale, komi 6,5). Cette échelle est propre à l'app.
