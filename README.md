@@ -1,13 +1,14 @@
 # Go9
-
 Jeu de Go 9×9 contre l'ordinateur, pour iPhone et iPad.
 Écrit en Swift et UIKit, interface en code, sans dépendance externe.
 
 Vous jouez Noir. Le handicap s'ajuste après chaque partie : il baisse si vous gagnez et monte si vous perdez.
 Tout se passe sur l'appareil, sans connexion.
 
-## Assistance
+## Publiée sur l'App Store
+https://apps.apple.com/app/id6849912964
 
+## Assistance
 Une question ou un problème ? Écrivez à remi.koutcherawy@gmail.com
 ou ouvrez un [ticket sur GitHub](https://github.com/RemiKoutcherawy/Go9/issues).
 
