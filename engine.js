@@ -1,0 +1,447 @@
+const N = 9, W = N + 2, SIZE = W * W, PASS = 0, EMPTY = 0, BLACK = 1, WHITE = 2, EDGE = 3;
+const DIRS = [1, -1, W, -W], DIAG = [W + 1, W - 1, 1 - W, -1 - W];
+const POINTS = [];
+for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) POINTS.push((y + 1) * W + x + 1);
+const pt = (x, y) => (y + 1) * W + x + 1;
+const px = p => p % W - 1, py = p => Math.floor(p / W) - 1;
+const ZOB = new Int32Array(SIZE * 3);
+{
+  let s = 0x9e3779b9;
+  for (let i = 0; i < ZOB.length; i++) {
+    s ^= s << 13; s ^= s >>> 17; s ^= s << 5;
+    ZOB[i] = s;
+  }
+}
+const mark = new Uint32Array(SIZE), stack = new Int16Array(SIZE);
+let stamp = 1, lastLib = 0, groupSize = 0;
+const nextStamp = () => {
+  if (++stamp === 0xffffffff) { mark.fill(0); stamp = 1; }
+  return stamp;
+};
+class Board {
+  constructor() {
+    this.c = new Uint8Array(SIZE).fill(EDGE);
+    for (const p of POINTS) this.c[p] = EMPTY;
+    this.ko = 0; this.turn = BLACK; this.caps = [0, 0, 0]; this.hash = 0; this.last = 0; this.last2 = 0; this.passes = 0; this.moves = 0;
+  }
+  clone() { const b = new Board(); b.copyFrom(this); return b; }
+  copyFrom(o) {
+    this.c.set(o.c); this.ko = o.ko; this.turn = o.turn; this.caps[1] = o.caps[1]; this.caps[2] = o.caps[2];
+    this.hash = o.hash; this.last = o.last; this.last2 = o.last2; this.passes = o.passes; this.moves = o.moves;
+  }
+}
+function countLibs(b, p, max) {
+  const col = b.c[p], s = nextStamp();
+  let sp = 0, libs = 0;
+  groupSize = 0;
+  stack[sp++] = p; mark[p] = s;
+  while (sp) {
+    const q = stack[--sp];
+    groupSize++;
+    for (let i = 0; i < 4; i++) {
+      const r = q + DIRS[i];
+      if (mark[r] === s) continue;
+      const v = b.c[r];
+      if (v === EMPTY) { mark[r] = s; lastLib = r; if (++libs >= max) return libs; }
+      else if (v === col) { mark[r] = s; stack[sp++] = r; }
+    }
+  }
+  return libs;
+}
+function groupOf(b, p) {
+  const col = b.c[p], s = nextStamp(), stones = [], libs = [];
+  let sp = 0;
+  stack[sp++] = p; mark[p] = s;
+  while (sp) {
+    const q = stack[--sp];
+    stones.push(q);
+    for (let i = 0; i < 4; i++) {
+      const r = q + DIRS[i];
+      if (mark[r] === s) continue;
+      const v = b.c[r];
+      if (v === EMPTY) { mark[r] = s; libs.push(r); }
+      else if (v === col) { mark[r] = s; stack[sp++] = r; }
+    }
+  }
+  return { color: col, stones, libs };
+}
+function removeGroup(b, p) {
+  const col = b.c[p], z = col * SIZE;
+  let sp = 0, n = 0;
+  stack[sp++] = p; b.c[p] = EMPTY; b.hash ^= ZOB[z + p];
+  while (sp) {
+    const q = stack[--sp];
+    n++;
+    for (let i = 0; i < 4; i++) {
+      const r = q + DIRS[i];
+      if (b.c[r] === col) { b.c[r] = EMPTY; b.hash ^= ZOB[z + r]; stack[sp++] = r; }
+    }
+  }
+  return n;
+}
+function play(b, p) {
+  const col = b.turn, opp = 3 - col;
+  if (p === PASS) {
+    b.ko = 0; b.passes++; b.turn = opp; b.last2 = b.last; b.last = PASS; b.moves++;
+    return true;
+  }
+  if (b.c[p] !== EMPTY || p === b.ko) return false;
+  b.c[p] = col;
+  let captured = 0, capPt = 0;
+  for (let i = 0; i < 4; i++) {
+    const q = p + DIRS[i];
+    if (b.c[q] === opp && countLibs(b, q, 1) === 0) { captured += removeGroup(b, q); capPt = q; }
+  }
+  if (captured === 0 && countLibs(b, p, 1) === 0) { b.c[p] = EMPTY; return false; }
+  b.hash ^= ZOB[col * SIZE + p];
+  b.ko = 0;
+  if (captured === 1 && countLibs(b, p, 2) === 1 && groupSize === 1) b.ko = capPt;
+  b.caps[col] += captured; b.turn = opp; b.last2 = b.last; b.last = p; b.passes = 0; b.moves++;
+  return true;
+}
+function wouldBeLegal(b, p, col) {
+  if (b.c[p] !== EMPTY || p === b.ko) return false;
+  for (let i = 0; i < 4; i++) {
+    const q = p + DIRS[i], v = b.c[q];
+    if (v === EMPTY) return true;
+    if (v === EDGE) continue;
+    const l = countLibs(b, q, 2);
+    if (v === col ? l >= 2 : l === 1) return true;
+  }
+  return false;
+}
+function isEyeish(b, p, col) {
+  for (let i = 0; i < 4; i++) { const v = b.c[p + DIRS[i]]; if (v !== col && v !== EDGE) return false; }
+  let bad = 0, edge = 0;
+  for (let i = 0; i < 4; i++) { const v = b.c[p + DIAG[i]]; if (v === EDGE) edge = 1; else if (v === 3 - col) bad++; }
+  return bad + edge < 2;
+}
+function isSelfAtari(b, p, col, scratch) {
+  let empties = 0;
+  for (let i = 0; i < 4; i++) if (b.c[p + DIRS[i]] === EMPTY) empties++;
+  if (empties >= 2) return false;
+  scratch.copyFrom(b);
+  scratch.turn = col;
+  if (!play(scratch, p)) return true;
+  return countLibs(scratch, p, 2) === 1 && groupSize >= 2;
+}
+function makeRng(seed) {
+  let s = seed >>> 0 || 1;
+  return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+}
+function tacticalMoves(b, out) {
+  const col = b.turn, opp = 3 - col;
+  out.length = 0;
+  if (b.last <= PASS) return out;
+  for (let i = -1; i < 4; i++) {
+    const q = i < 0 ? b.last : b.last + DIRS[i];
+    if (b.c[q] === opp && countLibs(b, q, 2) === 1) out.push(lastLib);
+  }
+  for (let i = 0; i < 4; i++) {
+    const q = b.last + DIRS[i];
+    if (b.c[q] !== col || countLibs(b, q, 2) !== 1) continue;
+    const g = groupOf(b, q), esc = g.libs[0];
+    for (const s of g.stones) for (let j = 0; j < 4; j++) {
+      const r = s + DIRS[j];
+      if (b.c[r] === opp && countLibs(b, r, 2) === 1) out.push(lastLib);
+    }
+    let gain = 0;
+    for (let j = 0; j < 4; j++) if (b.c[esc + DIRS[j]] === EMPTY) gain++;
+    if (gain >= 2) out.push(esc);
+  }
+  return out;
+}
+const tacBuf = [];
+function playoutMove(b, rng, scratch) {
+  const col = b.turn;
+  const tac = tacticalMoves(b, tacBuf);
+  for (let i = 0; i < tac.length; i++) if (wouldBeLegal(b, tac[i], col) && !isSelfAtari(b, tac[i], col, scratch)) return tac[i];
+  const start = (rng() * 81) | 0;
+  for (let k = 0; k < 81; k++) {
+    const p = POINTS[(start + k) % 81];
+    if (b.c[p] !== EMPTY || isEyeish(b, p, col) || !wouldBeLegal(b, p, col)) continue;
+    if (isSelfAtari(b, p, col, scratch) && rng() < 0.9) continue;
+    return p;
+  }
+  return PASS;
+}
+function areaOwner(b, own) {
+  for (const p of POINTS) {
+    const v = b.c[p];
+    if (v === BLACK || v === WHITE) { own[p] = v; continue; }
+    let bl = 0, wh = 0;
+    for (let i = 0; i < 4; i++) { const n = b.c[p + DIRS[i]]; if (n === BLACK) bl = 1; else if (n === WHITE) wh = 1; }
+    own[p] = bl && !wh ? BLACK : wh && !bl ? WHITE : EMPTY;
+  }
+  return own;
+}
+function playout(b, rng, scratch, amaf, own) {
+  let limit = 200;
+  while (b.passes < 2 && limit-- > 0) {
+    const col = b.turn, p = playoutMove(b, rng, scratch);
+    if (p !== PASS && amaf[p] === 0) amaf[p] = col;
+    if (!play(b, p)) play(b, PASS);
+  }
+  areaOwner(b, own);
+  let s = 0;
+  for (const p of POINTS) s += own[p] === BLACK ? 1 : own[p] === WHITE ? -1 : 0;
+  return s;
+}
+class Node {
+  constructor(move, color, parent) {
+    this.move = move; this.color = color; this.parent = parent; this.children = null;
+    this.n = 0; this.w = 0; this.rn = 0; this.rw = 0; this.pn = 0; this.pw = 0;
+  }
+}
+function prior(b, p, col, scratch, tacSet) {
+  if (p === PASS) return b.moves > 30 ? [0.5, 10] : [0.1, 20];
+  let v = 0.5, wgt = 10;
+  if (tacSet.has(p)) { v = 0.9; wgt = 30; }
+  if (isSelfAtari(b, p, col, scratch)) { v = 0.1; wgt = 30; }
+  const x = px(p), y = py(p), line = Math.min(x, y, N - 1 - x, N - 1 - y);
+  if (line === 0 && b.moves < 20) { v -= 0.15; wgt += 10; }
+  if (b.last > PASS) {
+    const d = Math.abs(px(b.last) - x) + Math.abs(py(b.last) - y);
+    if (d <= 2) { v += 0.1; wgt += 5; }
+  }
+  return [Math.max(0.02, Math.min(0.98, v)), wgt];
+}
+function expand(node, b, scratch, history) {
+  const col = b.turn, tacSet = new Set(tacticalMoves(b, []));
+  node.children = [];
+  for (const p of POINTS) {
+    if (!wouldBeLegal(b, p, col) || isEyeish(b, p, col)) continue;
+    if (history && node.parent === null) {
+      scratch.copyFrom(b);
+      if (!play(scratch, p) || history.has(scratch.hash)) continue;
+    }
+    const ch = new Node(p, col, node), [pv, pw] = prior(b, p, col, scratch, tacSet);
+    ch.pn = pw; ch.pw = pv * pw;
+    node.children.push(ch);
+  }
+  const ps = new Node(PASS, col, node);
+  const [pv, pw] = prior(b, PASS, col, scratch, tacSet);
+  ps.pn = pw; ps.pw = pv * pw;
+  node.children.push(ps);
+}
+function selectChild(node) {
+  let best = null, bv = -1;
+  const logn = Math.log(node.n + 1);
+  for (const ch of node.children) {
+    const n = ch.n + ch.pn, val = n ? (ch.w + ch.pw) / n : 0.5;
+    const beta = ch.rn / (ch.rn + n + ch.rn * n / 3000 + 1e-9);
+    const rv = ch.rn ? ch.rw / ch.rn : 0.5;
+    const v = (1 - beta) * val + beta * rv + 0.15 * Math.sqrt(logn / (ch.n + 1));
+    if (v > bv) { bv = v; best = ch; }
+  }
+  return best;
+}
+function search(root0, opts) {
+  const komi = opts.komi ?? 0, playouts = opts.playouts ?? 5000, timeLimit = opts.timeMs ?? 5000;
+  const rng = makeRng(opts.seed ?? 12345), history = opts.history ?? null;
+  const b = new Board(), scratch = new Board(), amaf = new Uint8Array(SIZE), own = new Uint8Array(SIZE);
+  const ownSum = new Float64Array(SIZE), root = new Node(PASS, 3 - root0.turn, null);
+  const t0 = Date.now(), path = [];
+  let done = 0;
+  expand(root, root0, scratch, history);
+  while (done < playouts && (done & 63 || Date.now() - t0 < timeLimit)) {
+    b.copyFrom(root0);
+    amaf.fill(0);
+    path.length = 0;
+    let node = root;
+    path.push(node);
+    while (node.children && node.children.length) {
+      node = selectChild(node);
+      play(b, node.move) || play(b, PASS);
+      if (node.move !== PASS && amaf[node.move] === 0) amaf[node.move] = node.color;
+      path.push(node);
+      if (b.passes >= 2) break;
+    }
+    if (b.passes < 2 && node.n >= 2 && !node.children) {
+      expand(node, b, scratch, null);
+      if (node.children.length) {
+        node = selectChild(node);
+        play(b, node.move) || play(b, PASS);
+        if (node.move !== PASS && amaf[node.move] === 0) amaf[node.move] = node.color;
+        path.push(node);
+      }
+    }
+    const score = playout(b, rng, scratch, amaf, own) - komi;
+    for (const p of POINTS) ownSum[p] += own[p] === BLACK ? 1 : own[p] === WHITE ? -1 : 0;
+    const winner = score > 0 ? BLACK : WHITE;
+    for (const nd of path) {
+      nd.n++;
+      if (nd.color === winner) nd.w++;
+      if (!nd.children) continue;
+      for (const ch of nd.children) {
+        if (ch.move === PASS || amaf[ch.move] !== ch.color) continue;
+        ch.rn++;
+        if (ch.color === winner) ch.rw++;
+      }
+    }
+    done++;
+  }
+  const ownership = new Float32Array(SIZE);
+  for (const p of POINTS) ownership[p] = ownSum[p] / Math.max(1, done);
+  return { root, ownership, playouts: done, ms: Date.now() - t0 };
+}
+function rankName(level) {
+  return level < 25 ? `${25 - level} kyu` : `${level - 24} dan`;
+}
+function levelPlayouts(level) {
+  return Math.min(150000, Math.round(60 * Math.pow(1.28, level)));
+}
+function genmove(board, opts) {
+  const level = opts.level ?? 10, rng = makeRng((opts.seed ?? 7) ^ 0x5bd1e995);
+  const res = search(board, { komi: opts.komi, playouts: opts.playouts ?? levelPlayouts(level), timeMs: opts.timeMs ?? 8000, seed: opts.seed, history: opts.history });
+  const col = board.turn, sign = col === BLACK ? 1 : -1;
+  const kids = res.root.children.filter(c => c.n > 0).sort((a, b) => b.n - a.n);
+  const passNode = res.root.children.find(c => c.move === PASS);
+  const moves = kids.filter(c => c.move !== PASS);
+  const winrate = c => c && c.n ? c.w / c.n : 0;
+  const rootWin = res.root.n ? 1 - res.root.w / res.root.n : 0.5;
+  const out = { ownership: Array.from(res.ownership), playouts: res.playouts, ms: res.ms, winrate: rootWin };
+  if (!moves.length) return { ...out, move: PASS };
+  let best = moves[0];
+  const settled = p => Math.abs(res.ownership[p]) > 0.9;
+  const ownScore = estimateScore(board, res.ownership, opts.komi ?? 0) * sign;
+  const empties = POINTS.filter(p => board.c[p] === EMPTY), settledRatio = empties.filter(p => Math.abs(res.ownership[p]) > 0.7).length / Math.max(1, empties.length);
+  if (board.last === PASS && board.moves > 0 && ownScore > 0 && settledRatio > 0.85) return { ...out, move: PASS };
+  if (passNode && passNode.n >= 50 && board.moves > 20 && settled(best.move) && winrate(passNode) >= winrate(best) - 0.03) return { ...out, move: PASS };
+  if (rootWin < 0.04 && board.moves > 30 && res.playouts >= 2000) return { ...out, move: PASS, resign: true };
+  const temp = Math.max(0, (12 - level) / 6);
+  if (temp > 0) {
+    const cand = moves.slice(0, 8), ws = cand.map(c => Math.pow(c.n, 1 / temp)), tot = ws.reduce((a, x) => a + x, 0);
+    let r = rng() * tot;
+    for (let i = 0; i < cand.length; i++) { r -= ws[i]; if (r <= 0) { best = cand[i]; break; } }
+  }
+  if (level < 8 && rng() < (8 - level) * 0.03) {
+    const legal = moves.filter(c => !isEyeish(board, c.move, col));
+    if (legal.length) best = legal[(rng() * legal.length) | 0];
+  }
+  return { ...out, move: best.move, moveWinrate: winrate(best), passWinrate: winrate(passNode) };
+}
+function deadStones(board, ownership) {
+  const dead = new Set(), seen = new Set();
+  for (const p of POINTS) {
+    const v = board.c[p];
+    if ((v !== BLACK && v !== WHITE) || seen.has(p)) continue;
+    const g = groupOf(board, p);
+    g.stones.forEach(s => seen.add(s));
+    const avg = g.stones.reduce((a, s) => a + ownership[s], 0) / g.stones.length;
+    if (v === BLACK ? avg < -0.3 : avg > 0.3) g.stones.forEach(s => dead.add(s));
+  }
+  return dead;
+}
+function sekiStones(c) {
+  const b = new Board(), seki = new Set();
+  b.c.set(c);
+  const selfAtari = (p, col) => {
+    b.c[p] = col;
+    let ok = true;
+    for (let i = 0; i < 4 && ok; i++) { const q = p + DIRS[i]; if (b.c[q] === 3 - col && countLibs(b, q, 1) === 0) ok = false; }
+    const res = ok && countLibs(b, p, 2) <= 1;
+    b.c[p] = EMPTY;
+    return res;
+  };
+  for (const p of POINTS) {
+    if (c[p] !== EMPTY) continue;
+    let touch = 0;
+    for (let i = 0; i < 4; i++) { const v = c[p + DIRS[i]]; if (v === BLACK || v === WHITE) touch |= v; }
+    if (touch !== 3 || !selfAtari(p, BLACK) || !selfAtari(p, WHITE)) continue;
+    for (let i = 0; i < 4; i++) { const q = p + DIRS[i]; if (c[q] === BLACK || c[q] === WHITE) groupOf(b, q).stones.forEach(s => seki.add(s)); }
+  }
+  return seki;
+}
+function territoryScore(board, dead, komi) {
+  const c = board.c.slice(), terr = { 1: [], 2: [] }, prisoners = [0, board.caps[1], board.caps[2]];
+  for (const p of dead) { prisoners[3 - c[p]]++; c[p] = EMPTY; }
+  const seki = sekiStones(c);
+  const seen = new Uint8Array(SIZE), region = [];
+  for (const p of POINTS) {
+    if (c[p] !== EMPTY || seen[p]) continue;
+    region.length = 0;
+    let touch = 0, inSeki = false;
+    const st = [p];
+    seen[p] = 1;
+    while (st.length) {
+      const q = st.pop();
+      region.push(q);
+      for (const d of DIRS) {
+        const r = q + d, v = c[r];
+        if (v === EMPTY && !seen[r]) { seen[r] = 1; st.push(r); }
+        else if (v === BLACK || v === WHITE) { touch |= v; if (seki.has(r)) inSeki = true; }
+      }
+    }
+    if ((touch === BLACK || touch === WHITE) && !inSeki) terr[touch].push(...region);
+  }
+  return { territory: { 1: terr[1], 2: terr[2] }, prisoners, black: terr[1].length + prisoners[1], white: terr[2].length + prisoners[2] + komi, margin: terr[1].length + prisoners[1] - terr[2].length - prisoners[2] - komi, seki: [...seki] };
+}
+function estimateScore(board, ownership, komi) {
+  const s = territoryScore(board, deadStones(board, ownership), komi);
+  return s.margin;
+}
+function bensonAlive(board, col) {
+  const c = board.c, groups = new Map(), gid = new Int32Array(SIZE).fill(-1), regions = [];
+  for (const p of POINTS) {
+    if (c[p] !== col || gid[p] >= 0) continue;
+    const g = groupOf(board, p), id = groups.size;
+    g.stones.forEach(s => gid[s] = id);
+    groups.set(id, g);
+  }
+  const rid = new Int32Array(SIZE).fill(-1);
+  for (const p of POINTS) {
+    if (c[p] === col || rid[p] >= 0) continue;
+    const pts = [], st = [p], id = regions.length;
+    rid[p] = id;
+    while (st.length) {
+      const q = st.pop();
+      pts.push(q);
+      for (const d of DIRS) { const r = q + d; if (c[r] !== col && c[r] !== EDGE && rid[r] < 0) { rid[r] = id; st.push(r); } }
+    }
+    const nb = new Set();
+    for (const q of pts) for (const d of DIRS) if (c[q + d] === col) nb.add(gid[q + d]);
+    regions.push({ pts, nb });
+  }
+  let alive = new Set(groups.keys()), live = new Set(regions.map((_, i) => i));
+  for (;;) {
+    for (const i of [...live]) if ([...regions[i].nb].some(g => !alive.has(g))) live.delete(i);
+    const vital = new Map([...alive].map(g => [g, 0]));
+    for (const i of live) {
+      const r = regions[i];
+      for (const g of r.nb) {
+        if (!alive.has(g)) continue;
+        const libs = new Set(groups.get(g).libs);
+        if (r.pts.every(q => c[q] !== EMPTY || libs.has(q))) vital.set(g, vital.get(g) + 1);
+      }
+    }
+    const next = new Set([...alive].filter(g => vital.get(g) >= 2));
+    if (next.size === alive.size) break;
+    alive = next;
+  }
+  const res = new Set();
+  for (const g of alive) groups.get(g).stones.forEach(s => res.add(s));
+  return res;
+}
+function groupStatus(board, p, ownership) {
+  const g = groupOf(board, p), col = g.color, sign = col === BLACK ? 1 : -1;
+  const own = g.stones.reduce((a, s) => a + ownership[s], 0) / g.stones.length * sign;
+  if (bensonAlive(board, col).has(p)) return { group: g, code: 6, own };
+  const code = own > 0.85 ? 5 : own > 0.5 ? 4 : own > -0.2 ? 3 : own > -0.6 ? 2 : 1;
+  return { group: g, code, own };
+}
+function toCoord(p) {
+  if (p === PASS) return "passe";
+  return "ABCDEFGHJ"[px(p)] + (N - py(p));
+}
+function toSgf(p) {
+  if (p === PASS) return "";
+  return String.fromCharCode(97 + px(p)) + String.fromCharCode(97 + py(p));
+}
+function fromSgf(s) {
+  if (!s || s === "tt") return PASS;
+  return pt(s.charCodeAt(0) - 97, s.charCodeAt(1) - 97);
+}
+const GoEngine = { sekiStones, N, W, SIZE, PASS, EMPTY, BLACK, WHITE, EDGE, DIRS, POINTS, pt, px, py, Board, play, groupOf, countLibs, wouldBeLegal, isEyeish, search, genmove, rankName, levelPlayouts, deadStones, territoryScore, bensonAlive, groupStatus, toCoord, toSgf, fromSgf, makeRng };
+if (typeof module !== "undefined") module.exports = GoEngine;
+else self.GoEngine = GoEngine;

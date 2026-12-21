@@ -1,0 +1,9 @@
+{
+  "name": "go9x9",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Jeu de Go 9×9 en règles japonaises contre un moteur Monte-Carlo, dans le navigateur",
+  "scripts": {
+    "test": "node test/engine.test.js"
+  }
+}
