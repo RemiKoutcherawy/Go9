@@ -4,10 +4,10 @@ Jeu de Go sur plateau 9×9 contre l'ordinateur, dans le navigateur, en règles j
 
 ## Lancer
 
-La page utilise un Web Worker : servez le dossier en HTTP plutôt que d'ouvrir `index.html` directement.
+Le projet utilise [Deno](https://deno.com) (`brew install deno` sur Mac). La page charge des modules ES et un Web Worker de type module : servez le dossier en HTTP plutôt que d'ouvrir `index.html` directement.
 
 ```bash
-npx http-server -p 8080
+deno task serve
 ```
 
 Puis ouvrez http://localhost:8080.
@@ -15,10 +15,18 @@ Puis ouvrez http://localhost:8080.
 ## Tests
 
 ```bash
-npm test
+deno task test
 ```
 
-Les tests vérifient les règles (captures, ko, suicide, territoire, seki, vie inconditionnelle de Benson), mesurent la vitesse du moteur et jouent quelques parties de contrôle. Le nombre de parties se passe en argument : `node test/engine.test.js 4`.
+Les tests vérifient les règles (captures, ko, suicide, territoire, seki, vie inconditionnelle de Benson), les échelles, les armées et les coups motivés.
+
+```bash
+deno task strength 4
+```
+
+Mesure la vitesse du moteur et joue des parties de contrôle ; l'argument est le nombre de parties.
+
+Un seul `engine.js`, module ES, sert au navigateur, au worker et aux tests.
 
 ## Règles
 
@@ -37,6 +45,9 @@ Les tests vérifient les règles (captures, ko, suicide, territoire, seki, vie i
 | `app.js` | Interface : goban SVG, boutons, dialogues, statistiques, chargement et copie SGF |
 | `index.html` | Page et styles |
 | `test/engine.test.js` | Tests du moteur |
+| `test/strength.js` | Vitesse et parties de contrôle |
+| `test/compare.js` | Comparaison avec et sans couche de connaissances |
+| `deno.json` | Tâches Deno et import de `@std/assert` |
 
 ## Moteur
 
@@ -61,7 +72,7 @@ Ces coups servent d'a priori à la recherche Monte-Carlo à la racine et pour le
 Pour mesurer l'apport de la couche, à nombre de simulations égal :
 
 ```bash
-node test/compare.js 16 16
+deno task compare 16 16
 ```
 
 Arguments : nombre de parties, niveau (0 = 25 kyu), numéro de la première partie.

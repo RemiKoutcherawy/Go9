@@ -408,7 +408,8 @@ function bensonAlive(board, col) {
     for (const q of pts) for (const d of DIRS) if (c[q + d] === col) nb.add(gid[q + d]);
     regions.push({ pts, nb });
   }
-  let alive = new Set(groups.keys()), live = new Set(regions.map((_, i) => i));
+  const live = new Set(regions.map((_, i) => i));
+  let alive = new Set(groups.keys());
   for (;;) {
     for (const i of [...live]) if ([...regions[i].nb].some(g => !alive.has(g))) live.delete(i);
     const vital = new Map([...alive].map(g => [g, 0]));
@@ -622,6 +623,4 @@ function fromSgf(s) {
   if (!s || s === "tt") return PASS;
   return pt(s.charCodeAt(0) - 97, s.charCodeAt(1) - 97);
 }
-const GoEngine = { sekiStones, tactical, analyze, suggest, REASONS, N, W, SIZE, PASS, EMPTY, BLACK, WHITE, EDGE, DIRS, POINTS, pt, px, py, Board, play, groupOf, countLibs, wouldBeLegal, isEyeish, search, genmove, rankName, levelPlayouts, deadStones, territoryScore, bensonAlive, groupStatus, toCoord, toSgf, fromSgf, makeRng };
-if (typeof module !== "undefined") module.exports = GoEngine;
-else self.GoEngine = GoEngine;
+export { sekiStones, tactical, analyze, suggest, REASONS, N, W, SIZE, PASS, EMPTY, BLACK, WHITE, EDGE, DIRS, POINTS, pt, px, py, Board, play, groupOf, countLibs, wouldBeLegal, isEyeish, search, genmove, rankName, levelPlayouts, deadStones, territoryScore, bensonAlive, groupStatus, toCoord, toSgf, fromSgf, makeRng };

@@ -1,6 +1,6 @@
-const G = require("../engine.js");
+import * as G from "../engine.js";
 const { Board, play, PASS, BLACK, WHITE } = G;
-const games = +(process.argv[2] || 10), level = +(process.argv[3] || 14), first = +(process.argv[4] || 0), komi = 6.5;
+const games = +(Deno.args[0] || 10), level = +(Deno.args[1] || 14), first = +(Deno.args[2] || 0), komi = 6.5;
 const game = (knBlack, seed) => {
   const b = new Board(), hist = new Set([b.hash]);
   let n = 0;

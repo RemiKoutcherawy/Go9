@@ -1,14 +1,16 @@
+import * as G from "./engine.js";
 {
-  const G = window.GoEngine, $ = id => document.getElementById(id), NS = "http://www.w3.org/2000/svg";
+  const $ = id => document.getElementById(id);
   const M = 40, STEP = 55, KEY = "go9.v1", STATUS = { 6: "vivant sans condition", 5: "vivant", 4: "probablement vivant", 3: "instable", 2: "probablement mort", 1: "mort" };
   const COLOR = { 1: "Noir", 2: "Blanc" };
   const svg = $("board");
-  let S, prefs, worker = null, reqId = 0, pending = new Map(), thinking = false, kbd = false;
+  const pending = new Map();
+  let S, prefs, worker = null, reqId = 0, thinking = false, kbd = false;
   const loadPrefs = () => {
     try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; }
   };
   const save = () => {
-    try { localStorage.setItem(KEY, JSON.stringify({ ...prefs, game: S })); } catch {}
+    try { localStorage.setItem(KEY, JSON.stringify({ ...prefs, game: S })); } catch { return; }
   };
   const fresh = () => ({ moves: [], human: +prefs.color || 1, komi: +(prefs.komi ?? 6.5), over: false, result: "", hint: 0, cursor: G.pt(4, 4), own: null, ownAt: -1, scoring: null, analyse: false, resume: 0 });
   const build = upto => {
@@ -17,11 +19,6 @@
     return { b, hist };
   };
   const xy = p => [M + G.px(p) * STEP, M + G.py(p) * STEP];
-  const el = (tag, attrs) => {
-    const e = document.createElementNS(NS, tag);
-    for (const k in attrs) e.setAttribute(k, attrs[k]);
-    return e;
-  };
   const grain = (() => {
     const r = G.makeRng(42), out = [];
     for (let i = 0; i < 26; i++) {
@@ -120,7 +117,7 @@
     }, 30));
   };
   try {
-    worker = new Worker("worker.js");
+    worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
     worker.onmessage = e => { const r = pending.get(e.data.id); pending.delete(e.data.id); r && r(e.data); };
     worker.onerror = () => { worker = null; for (const [, r] of pending) r({ move: 0, ownership: null }); pending.clear(); };
   } catch { worker = null; }
@@ -128,7 +125,7 @@
     S.hint = 0;
     save();
   };
-  const afterMove = async () => {
+  const afterMove = () => {
     const { b } = build();
     render();
     if (S.over || S.scoring) return;
@@ -408,9 +405,9 @@
     $("oColor").value = String(prefs.color || 1);
     $("oKomi").value = String(prefs.komi ?? 6.5);
     $("oAdapt").checked = prefs.adapt !== false;
-    window.claude?.hot?.snapshot?.(() => ({ ...S, scoring: null, own: null }));
+    globalThis.claude?.hot?.snapshot?.(() => ({ ...S, scoring: null, own: null }));
     if (S.over) { render(); statusLine("Partie terminée.", S.result ? `Résultat : ${S.result}` : ""); }
     else afterMove();
   };
-  window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? null);
+  globalThis.claude?.hot?.ready ? globalThis.claude.hot.ready(start) : start(globalThis.claude?.hot?.data ?? null);
 }
