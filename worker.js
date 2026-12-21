@@ -1,5 +1,4 @@
-importScripts("engine.js");
-const G = self.GoEngine;
+import * as G from "./engine.js";
 const rebuild = moves => {
   const b = new G.Board(), hist = new Set([b.hash]);
   for (const m of moves) { if (!G.play(b, m)) G.play(b, G.PASS); hist.add(b.hash); }
