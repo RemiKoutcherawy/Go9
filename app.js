@@ -361,8 +361,10 @@
   $("bRules").onclick = () => $("dRules").showModal();
   $("rClose").onclick = () => $("dRules").close();
   const pointAt = e => {
-    const r = svg.getBoundingClientRect(), s = 520 / r.width;
-    const x = Math.round(((e.clientX - r.left) * s - M) / STEP), y = Math.round(((e.clientY - r.top) * s - M) / STEP);
+    const m = svg.getScreenCTM();
+    if (!m) return 0;
+    const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+    const x = Math.round((q.x - M) / STEP), y = Math.round((q.y - M) / STEP);
     return x >= 0 && x < 9 && y >= 0 && y < 9 ? G.pt(x, y) : 0;
   };
   svg.addEventListener("click", e => { const p = pointAt(e); if (p) { S.cursor = p; humanPlay(p); } });
