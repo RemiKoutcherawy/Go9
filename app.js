@@ -136,7 +136,7 @@
     if (b.turn !== S.human) return engineTurn();
     const last = S.moves[S.moves.length - 1];
     if (last === G.PASS && S.moves.length) statusLine("L'ordinateur passe. À vous de jouer.", "Passez à votre tour pour compter les points.");
-    else if (last) statusLine("À vous de jouer.", `Dernier coup de l'ordinateur : ${G.toCoord(last)}`);
+    else if (last) statusLine("À vous de jouer.", `Dernier coup de l'ordinateur : ${G.toCoord(last)}${S.why ? " — " + S.why : ""}`);
     else statusLine("À vous de jouer.", "Noir commence. Cliquez sur une intersection.");
   };
   const engineTurn = async () => {
@@ -153,6 +153,7 @@
     const { b } = build();
     const m = r.move && G.wouldBeLegal(b, r.move, b.turn) ? r.move : G.PASS;
     S.moves.push(m);
+    S.why = m === r.move ? r.reason || "" : "";
     commit();
     afterMove();
   };
@@ -167,6 +168,7 @@
       if (!G.play(t, p)) return statusLine("Coup interdit : suicide.", "Ce coup laisserait votre groupe sans liberté.");
     }
     S.moves.push(p);
+    S.why = "";
     commit();
     afterMove();
   };
@@ -177,8 +179,10 @@
       if (!r.ownership) return;
       S.own = r.ownership; S.ownAt = S.moves.length;
     }
-    const st = G.groupStatus(b, p, S.own), g = st.group, n = g.stones.length, l = g.libs.length;
-    $("info").textContent = `Groupe ${COLOR[g.color].toLowerCase()} de ${n} pierre${n > 1 ? "s" : ""}, ${l} libert${l > 1 ? "és" : "é"}${l === 1 ? " (atari)" : ""} : ${STATUS[st.code]}.`;
+    const st = G.groupStatus(b, p, S.own), a = st.army, l = st.group.libs.length, f = v => String(Math.round(v * 10) / 10).replace(".", ","), pl = (n, w) => `${n} ${w}${n > 1 ? "s" : ""}`;
+    const chain = st.tactical === "dead" ? " Cette chaîne est prise même si elle joue en premier." : st.tactical === "unsettled" ? " Cette chaîne peut être capturée si l'adversaire joue en premier." : l === 1 ? " Cette chaîne est en atari." : "";
+    const mc = st.own === null ? "" : ` Monte-Carlo : ${Math.round((st.own + 1) * 50)} % de survie.`;
+    $("info").textContent = `Armée ${COLOR[st.group.color] === "Noir" ? "noire" : "blanche"} de ${pl(a.stones, "pierre")} en ${pl(a.chains, "chaîne")}, ${a.libs} libert${a.libs > 1 ? "és" : "é"}, yeux ${f(a.eyes)}, potentiel ${f(a.potential)} : ${STATUS[st.code]}.${chain}${mc}`;
     render();
   };
   const startScoring = async () => {
@@ -233,6 +237,7 @@
   $("bNew").onclick = () => { S = fresh(); $("info").textContent = ""; commit(); afterMove(); };
   $("bUndo").onclick = () => {
     if (thinking) return;
+    S.why = "";
     S.over = false; S.scoring = null; S.result = "";
     let i = S.moves.length;
     while (i > 0 && (i - 1) % 2 !== S.human - 1) i--;
@@ -251,7 +256,7 @@
     if (S.moves.length !== at) return render();
     S.hint = r.move || 0;
     render();
-    statusLine(S.hint ? `Indice : ${G.toCoord(S.hint)}` : "Indice : passer.", r.winrate !== undefined ? `Chances estimées : ${Math.round(r.winrate * 100)} %` : "");
+    statusLine(S.hint ? `Indice : ${G.toCoord(S.hint)}${r.reason ? " — " + r.reason : ""}` : "Indice : passer.", r.winrate !== undefined ? `Chances estimées : ${Math.round(r.winrate * 100)} %` : "");
   };
   $("bAnal").onclick = async () => {
     S.analyse = !S.analyse;
