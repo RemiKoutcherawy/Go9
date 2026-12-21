@@ -193,8 +193,11 @@ class Node {
     this.n = 0; this.w = 0; this.rn = 0; this.rw = 0; this.pn = 0; this.pw = 0;
   }
 }
-function prior(b, p, col, scratch, tacSet) {
+function prior(b, p, col, scratch, tacSet, kn) {
   if (p === PASS) return b.moves > 30 ? [0.5, 10] : [0.1, 20];
+  const k = kn && kn.map.get(p);
+  if (k) return [k.value, k.weight];
+  if (kn && kn.pen.has(p)) return [0.08, 40];
   let v = 0.5, wgt = 10;
   if (tacSet.has(p)) { v = 0.9; wgt = 30; }
   if (isSelfAtari(b, p, col, scratch)) { v = 0.1; wgt = 30; }
@@ -206,7 +209,7 @@ function prior(b, p, col, scratch, tacSet) {
   }
   return [Math.max(0.02, Math.min(0.98, v)), wgt];
 }
-function expand(node, b, scratch, history) {
+function expand(node, b, scratch, history, kn) {
   const col = b.turn, tacSet = new Set(tacticalMoves(b, []));
   node.children = [];
   for (const p of POINTS) {
@@ -215,7 +218,7 @@ function expand(node, b, scratch, history) {
       scratch.copyFrom(b);
       if (!play(scratch, p) || history.has(scratch.hash)) continue;
     }
-    const ch = new Node(p, col, node), [pv, pw] = prior(b, p, col, scratch, tacSet);
+    const ch = new Node(p, col, node), [pv, pw] = prior(b, p, col, scratch, tacSet, kn);
     ch.pn = pw; ch.pw = pv * pw;
     node.children.push(ch);
   }
@@ -243,7 +246,8 @@ function search(root0, opts) {
   const ownSum = new Float64Array(SIZE), root = new Node(PASS, 3 - root0.turn, null);
   const t0 = Date.now(), path = [];
   let done = 0;
-  expand(root, root0, scratch, history);
+  root.kn = opts.knowledge === false ? null : suggest(root0);
+  expand(root, root0, scratch, history, root.kn);
   while (done < playouts && (done & 63 || Date.now() - t0 < timeLimit)) {
     b.copyFrom(root0);
     amaf.fill(0);
@@ -258,7 +262,7 @@ function search(root0, opts) {
       if (b.passes >= 2) break;
     }
     if (b.passes < 2 && node.n >= 2 && !node.children) {
-      expand(node, b, scratch, null);
+      expand(node, b, scratch, null, root.kn && node.parent === root ? suggest(b) : null);
       if (node.children.length) {
         node = selectChild(node);
         play(b, node.move) || play(b, PASS);
@@ -293,7 +297,7 @@ function levelPlayouts(level) {
 }
 function genmove(board, opts) {
   const level = opts.level ?? 10, rng = makeRng((opts.seed ?? 7) ^ 0x5bd1e995);
-  const res = search(board, { komi: opts.komi, playouts: opts.playouts ?? levelPlayouts(level), timeMs: opts.timeMs ?? 8000, seed: opts.seed, history: opts.history });
+  const res = search(board, { komi: opts.komi, playouts: opts.playouts ?? levelPlayouts(level), timeMs: opts.timeMs ?? 8000, seed: opts.seed, history: opts.history, knowledge: opts.knowledge });
   const col = board.turn, sign = col === BLACK ? 1 : -1;
   const kids = res.root.children.filter(c => c.n > 0).sort((a, b) => b.n - a.n);
   const passNode = res.root.children.find(c => c.move === PASS);
@@ -319,17 +323,18 @@ function genmove(board, opts) {
     const legal = moves.filter(c => !isEyeish(board, c.move, col));
     if (legal.length) best = legal[(rng() * legal.length) | 0];
   }
-  return { ...out, move: best.move, moveWinrate: winrate(best), passWinrate: winrate(passNode) };
+  const why = res.root.kn && res.root.kn.map.get(best.move);
+  return { ...out, move: best.move, moveWinrate: winrate(best), passWinrate: winrate(passNode), reason: why ? REASONS[why.reason] : "" };
 }
 function deadStones(board, ownership) {
-  const dead = new Set(), seen = new Set();
+  const dead = new Set(), seen = new Set(), safe = [null, bensonAlive(board, BLACK), bensonAlive(board, WHITE)];
   for (const p of POINTS) {
     const v = board.c[p];
     if ((v !== BLACK && v !== WHITE) || seen.has(p)) continue;
     const g = groupOf(board, p);
     g.stones.forEach(s => seen.add(s));
     const avg = g.stones.reduce((a, s) => a + ownership[s], 0) / g.stones.length;
-    if (v === BLACK ? avg < -0.3 : avg > 0.3) g.stones.forEach(s => dead.add(s));
+    if (!safe[v].has(p) && (v === BLACK ? avg < -0.3 : avg > 0.3)) g.stones.forEach(s => dead.add(s));
   }
   return dead;
 }
@@ -423,12 +428,187 @@ function bensonAlive(board, col) {
   for (const g of alive) groups.get(g).stones.forEach(s => res.add(s));
   return res;
 }
+const REASONS = { capture: "capture", ladder: "prend en échelle", kill: "détruit un œil", save: "sauve une chaîne menacée", connect: "relie deux groupes", cut: "coupe deux groupes adverses", eye: "fait un œil", run: "renforce un groupe faible", center: "prend le centre", approach: "s'installe près du centre", lost: "échelle perdue" };
+const CROSS = [[1, W], [-1, W], [1, -W], [-1, -W]];
+let readBudget = 0;
+function captureMove(b, p, depth) {
+  const libs = countLibs(b, p, 3), lib = lastLib;
+  if (libs === 1) return wouldBeLegal(b, lib, b.turn) ? lib : 0;
+  if (libs > 2 || depth <= 0 || --readBudget < 0) return 0;
+  for (const m of groupOf(b, p).libs) {
+    const t = b.clone();
+    if (!play(t, m) || t.c[p] === EMPTY) continue;
+    if (!escapeMove(t, p, depth - 1)) return m;
+  }
+  return 0;
+}
+function escapeMove(b, p, depth) {
+  const col = b.c[p], g = groupOf(b, p);
+  if (g.libs.length >= 3 || depth <= 0 || --readBudget < 0) return -1;
+  const cands = [...g.libs];
+  for (const s of g.stones) for (const d of DIRS) if (b.c[s + d] === 3 - col && countLibs(b, s + d, 2) === 1) cands.push(lastLib);
+  for (const m of cands) {
+    const t = b.clone();
+    if (!play(t, m) || t.c[p] === EMPTY) continue;
+    const l = countLibs(t, p, 3);
+    if (l >= 3 || (l === 2 && !captureMove(t, p, depth - 1))) return m;
+  }
+  return 0;
+}
+function tactical(b, p) {
+  const col = b.c[p];
+  if (countLibs(b, p, 4) >= 4) return { status: "safe", attack: 0, defend: 0 };
+  const a = b.clone();
+  a.ko = b.turn === 3 - col ? b.ko : 0; a.turn = 3 - col; readBudget = 400;
+  const attack = captureMove(a, p, 30);
+  if (!attack) return { status: "safe", attack: 0, defend: 0 };
+  const d = b.clone();
+  d.ko = b.turn === col ? b.ko : 0; d.turn = col; readBudget = 400;
+  const defend = escapeMove(d, p, 30);
+  return { status: defend ? "unsettled" : "dead", attack, defend: defend > 0 ? defend : 0 };
+}
+function analyze(b) {
+  const chains = [], cid = new Int16Array(SIZE).fill(-1), c = b.c;
+  for (const p of POINTS) {
+    const v = c[p];
+    if ((v !== BLACK && v !== WHITE) || cid[p] >= 0) continue;
+    const g = groupOf(b, p);
+    g.id = chains.length;
+    g.stones.forEach(s => cid[s] = g.id);
+    chains.push(g);
+  }
+  for (const g of chains) g.tac = g.libs.length <= 3 ? tactical(b, g.stones[0]) : { status: "safe", attack: 0, defend: 0 };
+  const parent = chains.map((_, i) => i), find = i => parent[i] === i ? i : (parent[i] = find(parent[i])), union = (i, j) => { parent[find(i)] = find(j); };
+  const shared = new Map();
+  for (const g of chains) for (const l of g.libs) for (const d of DIRS) {
+    const j = cid[l + d];
+    if (j > g.id && chains[j].color === g.color) { const k = g.id * 1000 + j; if (!shared.has(k)) shared.set(k, new Set()); shared.get(k).add(l); }
+  }
+  for (const [k, s] of shared) if (s.size >= 2) union(Math.floor(k / 1000), k % 1000);
+  for (const p of POINTS) {
+    const v = c[p];
+    if (v !== BLACK && v !== WHITE) continue;
+    for (let i = 0; i < 4; i++) {
+      const q = p + DIAG[i];
+      if (c[q] === v && cid[q] !== cid[p] && c[p + CROSS[i][0]] !== 3 - v && c[p + CROSS[i][1]] !== 3 - v) union(cid[p], cid[q]);
+    }
+    for (const d of DIRS) {
+      const m = p + d, q = p + 2 * d;
+      if (q < 0 || q >= SIZE || c[m] !== EMPTY || c[q] !== v || cid[q] === cid[p]) continue;
+      const side = d === 1 || d === -1 ? W : 1;
+      if (c[m + side] !== 3 - v || c[m - side] !== 3 - v) union(cid[p], cid[q]);
+    }
+  }
+  const deadMark = new Uint8Array(SIZE);
+  for (const g of chains) if (g.tac.status === "dead") g.stones.forEach(s => deadMark[s] = 1);
+  const regions = [], rid = new Int16Array(SIZE).fill(-1);
+  for (const p of POINTS) {
+    if ((c[p] !== EMPTY && !deadMark[p]) || rid[p] >= 0) continue;
+    const pts = [], st = [p], border = new Set(), id = regions.length;
+    let touch = 0;
+    rid[p] = id;
+    while (st.length) {
+      const q = st.pop();
+      pts.push(q);
+      for (const d of DIRS) {
+        const r = q + d, v = c[r];
+        if (v === EDGE || rid[r] >= 0) continue;
+        if (v === EMPTY || deadMark[r]) { rid[r] = id; st.push(r); }
+        else { touch |= v; border.add(cid[r]); }
+      }
+    }
+    const empties = pts.filter(q => c[q] === EMPTY);
+    regions.push({ pts: empties, all: pts, touch, border: [...border] });
+  }
+  for (const r of regions) if ((r.touch === BLACK || r.touch === WHITE) && r.all.length <= 12 && r.border.length > 1) for (const j of r.border) union(r.border[0], j);
+  const inf = new Float32Array(SIZE), w = [4, 3, 2, 1];
+  for (const p of POINTS) {
+    const v = c[p];
+    if ((v !== BLACK && v !== WHITE) || deadMark[p]) continue;
+    const s = v === BLACK ? 1 : -1;
+    for (const q of POINTS) { const d = Math.abs(px(p) - px(q)) + Math.abs(py(p) - py(q)); if (d <= 3) inf[q] += s * w[d]; }
+  }
+  const armies = [], aidOf = new Map(), aid = new Int16Array(SIZE).fill(-1), benson = [null, bensonAlive(b, BLACK), bensonAlive(b, WHITE)];
+  for (const g of chains) {
+    const r = find(g.id);
+    if (!aidOf.has(r)) { aidOf.set(r, armies.length); armies.push({ color: g.color, chains: [], stones: [], libs: new Set(), regions: [], eyes: 0, pot: 0, space: 0, code: 3 }); }
+    const a = armies[aidOf.get(r)];
+    a.chains.push(g); a.stones.push(...g.stones); g.libs.forEach(l => a.libs.add(l));
+    g.stones.forEach(s => aid[s] = aidOf.get(r));
+  }
+  const eyeValue = (r, col) => {
+    const n = r.pts.length, inR = new Set(r.all);
+    if (n === 0) return r.all.length >= 3 ? 1 : 0.5;
+    if (n === 1) return r.all.length === 1 && !isEyeish(b, r.pts[0], col) ? 0 : 1;
+    if (n <= 3) return 1;
+    if (n === 4 && r.all.every(q => DIRS.filter(d => inR.has(q + d)).length === 2)) return 1;
+    if (n <= 5) return 1.5;
+    return 2;
+  };
+  for (const r of regions) {
+    if ((r.touch !== BLACK && r.touch !== WHITE) || r.all.length > 12 || !r.border.length) continue;
+    const a = armies[aidOf.get(find(r.border[0]))];
+    a.regions.push(r);
+    a.eyes += eyeValue(r, r.touch);
+  }
+  for (const a of armies) {
+    const s = a.color === BLACK ? 1 : -1, inRegion = new Set(a.regions.flatMap(r => r.all)), near = new Set();
+    for (const p of a.stones) for (const q of POINTS) if (c[q] === EMPTY && !inRegion.has(q) && Math.abs(px(p) - px(q)) + Math.abs(py(p) - py(q)) <= 2) near.add(q);
+    let terr = 0, space = 0;
+    for (const q of near) { if (inf[q] * s >= 3) terr++; if (inf[q] * s >= -1) space++; }
+    a.eyes = Math.min(3, a.eyes); a.pot = Math.min(1.5, terr / 6); a.space = space;
+    const allDead = a.chains.every(g => g.tac.status === "dead"), unsettled = a.chains.some(g => g.tac.status !== "safe");
+    if (a.stones.every(q => benson[a.color].has(q))) a.code = 6;
+    else if (allDead) a.code = 1;
+    else if (a.eyes >= 2 && !unsettled) a.code = 5;
+    else if (a.eyes + a.pot >= 2) a.code = 4;
+    else if (a.eyes + a.pot >= 1 || a.space >= 8 || a.libs.size >= 5) a.code = 3;
+    else if (unsettled || a.eyes + a.pot >= 0.5 || a.space >= 4) a.code = 2;
+    else a.code = 1;
+  }
+  return { chains, cid, armies, aid, inf, regions };
+}
+function suggest(b) {
+  const A = analyze(b), col = b.turn, opp = 3 - col, map = new Map(), pen = new Map(), scratch = new Board();
+  const add = (p, reason, value, weight) => {
+    if (!p || p < 0 || b.c[p] !== EMPTY || !wouldBeLegal(b, p, col)) return;
+    const o = map.get(p);
+    if (!o || value > o.value) map.set(p, { reason, value, weight });
+  };
+  for (const g of A.chains) {
+    const t = g.tac, big = Math.min(0.12, g.stones.length * 0.03);
+    if (t.status === "safe") continue;
+    if (g.color === opp && t.attack) add(t.attack, g.libs.length === 1 ? "capture" : "ladder", (t.status === "dead" ? 0.68 : 0.84) + big, 40);
+    if (g.color === col && t.status === "unsettled" && t.defend) add(t.defend, "save", 0.84 + big, 40);
+    if (g.color === col && t.status === "dead") for (const l of g.libs) pen.set(l, "lost");
+  }
+  for (const p of POINTS) {
+    if (b.c[p] !== EMPTY) continue;
+    const mine = new Set(), theirs = new Set();
+    for (const d of DIRS) { const v = b.c[p + d]; if (v === col) mine.add(A.aid[p + d]); else if (v === opp) theirs.add(A.aid[p + d]); }
+    if (mine.size >= 2 && [...mine].some(i => A.armies[i].code <= 3)) add(p, "connect", 0.62, 10);
+    if (theirs.size >= 2 && [...theirs].some(i => A.armies[i].code <= 4) && !isSelfAtari(b, p, col, scratch)) add(p, "cut", 0.6, 10);
+  }
+  for (const a of A.armies) {
+    if (a.code < 2 || a.code > 4) continue;
+    for (const r of a.regions) {
+      if (r.pts.length < 3 || r.pts.length > 6) continue;
+      const inR = new Set(r.all);
+      let vital = 0, best = -1;
+      for (const q of r.pts) { const k = DIRS.filter(d => inR.has(q + d)).length; if (k > best) { best = k; vital = q; } }
+      add(vital, a.color === col ? "eye" : "kill", 0.7, 15);
+    }
+    if (a.color === col && a.code <= 3 && a.libs.size <= 3) for (const l of a.libs) if (DIRS.filter(d => b.c[l + d] === EMPTY).length >= 3) add(l, "run", 0.58, 8);
+  }
+  if (b.moves <= 1) add(pt(4, 4), "center", 0.7, 20);
+  if (b.moves <= 3) for (const [x, y] of [[2, 4], [6, 4], [4, 2], [4, 6], [2, 2], [6, 6], [2, 6], [6, 2]]) add(pt(x, y), "approach", 0.58, 8);
+  for (const p of map.keys()) pen.delete(p);
+  return { map, pen, analysis: A };
+}
 function groupStatus(board, p, ownership) {
-  const g = groupOf(board, p), col = g.color, sign = col === BLACK ? 1 : -1;
-  const own = g.stones.reduce((a, s) => a + ownership[s], 0) / g.stones.length * sign;
-  if (bensonAlive(board, col).has(p)) return { group: g, code: 6, own };
-  const code = own > 0.85 ? 5 : own > 0.5 ? 4 : own > -0.2 ? 3 : own > -0.6 ? 2 : 1;
-  return { group: g, code, own };
+  const A = analyze(board), a = A.armies[A.aid[p]], g = A.chains[A.cid[p]], sign = g.color === BLACK ? 1 : -1;
+  const own = ownership ? a.stones.reduce((x, s) => x + ownership[s], 0) / a.stones.length * sign : null;
+  return { group: g, code: a.code, own, tactical: g.tac.status, army: { stones: a.stones.length, chains: a.chains.length, libs: a.libs.size, eyes: a.eyes, potential: a.pot, space: a.space } };
 }
 function toCoord(p) {
   if (p === PASS) return "passe";
@@ -442,6 +622,6 @@ function fromSgf(s) {
   if (!s || s === "tt") return PASS;
   return pt(s.charCodeAt(0) - 97, s.charCodeAt(1) - 97);
 }
-const GoEngine = { sekiStones, N, W, SIZE, PASS, EMPTY, BLACK, WHITE, EDGE, DIRS, POINTS, pt, px, py, Board, play, groupOf, countLibs, wouldBeLegal, isEyeish, search, genmove, rankName, levelPlayouts, deadStones, territoryScore, bensonAlive, groupStatus, toCoord, toSgf, fromSgf, makeRng };
+const GoEngine = { sekiStones, tactical, analyze, suggest, REASONS, N, W, SIZE, PASS, EMPTY, BLACK, WHITE, EDGE, DIRS, POINTS, pt, px, py, Board, play, groupOf, countLibs, wouldBeLegal, isEyeish, search, genmove, rankName, levelPlayouts, deadStones, territoryScore, bensonAlive, groupStatus, toCoord, toSgf, fromSgf, makeRng };
 if (typeof module !== "undefined") module.exports = GoEngine;
 else self.GoEngine = GoEngine;

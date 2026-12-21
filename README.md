@@ -44,3 +44,24 @@ Les tests vérifient les règles (captures, ko, suicide, territoire, seki, vie i
 - Arbre de recherche UCT avec AMAF/RAVE et connaissances a priori
 - Les simulations comptent les points à la chinoise ; le décompte final suit les règles japonaises
 - Force adaptative de 25 kyu à 6 dan : le nombre de simulations augmente avec le niveau, et les niveaux faibles jouent avec plus d'aléa
+
+## Couche de connaissances
+
+Inspirée des principes publiés pour les programmes de Go classiques à base de connaissances, sans reprendre de code existant :
+
+- Lecture tactique des chaînes de trois libertés ou moins : capture, échelle, défense, avec un budget de lecture borné
+- Armées : chaînes reliées par deux libertés communes, par une diagonale non coupée, par un saut d'une case ou par un espace fermé partagé
+- Espaces d'yeux et valeur de chaque espace, faux yeux, pierres adverses prises comptées dans l'espace
+- Carte d'influence, potentiel de territoire et espace de fuite de chaque armée
+- Statut de chaque armée : mort, probablement mort, instable, probablement vivant, vivant, vivant sans condition (Benson)
+- Générateur de coups motivés : capture, échelle, sauvetage, connexion, coupe, point vital d'un œil, renfort, ouverture ; les échelles perdues sont pénalisées
+
+Ces coups servent d'a priori à la recherche Monte-Carlo à la racine et pour les réponses de l'adversaire. L'interface affiche la raison du coup de l'ordinateur et de l'indice, et l'état détaillé d'une armée quand on clique sur une pierre.
+
+Pour mesurer l'apport de la couche, à nombre de simulations égal :
+
+```bash
+node test/compare.js 16 16
+```
+
+Arguments : nombre de parties, niveau (0 = 25 kyu), numéro de la première partie.
