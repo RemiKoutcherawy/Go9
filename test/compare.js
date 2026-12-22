@@ -1,6 +1,6 @@
 import * as G from "../engine.js";
 const { Board, play, PASS, BLACK, WHITE } = G;
-const games = +(Deno.args[0] || 10), level = +(Deno.args[1] || 14), first = +(Deno.args[2] || 0), komi = 6.5;
+const games = +(Deno.args[0] || 10), level = +(Deno.args[1] || 5), first = +(Deno.args[2] || 0), komi = 6.5;
 const game = (knBlack, seed) => {
   const b = new Board(), hist = new Set([b.hash]);
   let n = 0;
@@ -11,8 +11,8 @@ const game = (knBlack, seed) => {
     if (!play(b, r.move)) play(b, PASS);
     hist.add(b.hash);
   }
-  const r = G.genmove(b, { level: 20, komi, seed, knowledge: false });
-  return G.territoryScore(b, G.deadStones(b, r.ownership), komi).margin > 0 ? BLACK : WHITE;
+  const own = G.estimateOwnership(b, { komi, seed, playouts: 4000, knowledge: false });
+  return G.territoryScore(b, G.deadStones(b, own), komi).margin > 0 ? BLACK : WHITE;
 };
 let wins = 0;
 const t0 = Date.now();
@@ -21,4 +21,4 @@ for (let i = first; i < first + games; i++) {
   if ((w === BLACK) === knBlack) wins++;
   console.log(`partie ${i + 1} : connaissances avec ${knBlack ? "Noir" : "Blanc"}, gagnant ${w === BLACK ? "Noir" : "Blanc"}`);
 }
-console.log(`connaissances ${wins} / ${games} au niveau ${G.rankName(level)} en ${Math.round((Date.now() - t0) / 1000)} s`);
+console.log(`connaissances ${wins} / ${games} à la force ${level} en ${Math.round((Date.now() - t0) / 1000)} s`);

@@ -66,17 +66,14 @@ Deno.test("coups motivés", () => {
   assertEquals(G.suggest(mk([[3, 4], [4, 3], [5, 5]], [[4, 4]], BLACK)).map.get(pt(5, 4)).reason, "ladder");
   assertEquals(G.suggest(mk([[3, 4], [4, 3], [5, 5]], [[4, 4]], WHITE)).map.get(pt(5, 4)).reason, "save");
 });
-Deno.test("SGF", () => {
-  for (const p of [pt(0, 0), pt(8, 8), pt(4, 2)]) assertEquals(G.fromSgf(G.toSgf(p)), p);
-  assertEquals(G.fromSgf(""), PASS);
-  assertEquals(G.toCoord(pt(3, 5)), "D4");
-});
 Deno.test("genmove joue un coup légal", () => {
   const b = new Board();
   seq(b, [[4, 4], [2, 2]]);
-  const r = G.genmove(b, { level: 10, komi: 6.5, seed: 3, history: new Set([b.hash]) });
+  const r = G.genmove(b, { level: 4, komi: 6.5, seed: 3, history: new Set([b.hash]) });
   assert(r.move === PASS || G.wouldBeLegal(b, r.move, b.turn));
   assertEquals(r.ownership.length, G.SIZE);
+  assert(r.chance >= 0 && r.chance <= 1, "chances du coup joué");
+  assertEquals(typeof r.reason, "string");
 });
 Deno.test("handicap et échelle de niveau", () => {
   const b = new Board();
@@ -86,11 +83,12 @@ Deno.test("handicap et échelle de niveau", () => {
   assertEquals(G.levelSetup(G.LEVEL_START).stones, 5);
   assertEquals(G.levelSetup(G.LEVEL_FLOOR).stones, 9);
   assertEquals(G.levelSetup(G.LEVEL_START - 1).stones, 6);
-  assertEquals(G.levelSetup(9).label, "25 kyu");
-  assertEquals(G.levelSetup(G.LEVEL_CEIL).label, "6 dan");
-  assert(G.levelPlayouts(0) >= 1500, "plancher de simulations");
-  assert(G.levelPlayouts(12) > G.levelPlayouts(0));
-  assert(G.levelPlayouts(30) > G.levelPlayouts(12));
+  assertEquals(b.moves, 0, "les pierres de handicap ne sont pas des coups");
+  assertEquals(G.levelSetup(0).label, "Niveau 1 · 9 pierres");
+  assertEquals(G.levelSetup(9), { level: 9, stones: 0, komi: 6.5, strength: 0, label: "Niveau 10" });
+  assertEquals(G.levelSetup(G.LEVEL_CEIL).strength, G.STRENGTHS.length - 1);
+  assertEquals(G.levelSetup(99).level, G.LEVEL_CEIL, "les anciens niveaux sont ramenés au maximum");
+  for (let i = 1; i < G.STRENGTHS.length; i++) assert(G.STRENGTHS[i].playouts > G.STRENGTHS[i - 1].playouts);
 });
 Deno.test("au plancher, une capture évidente est jouée", () => {
   const b = new Board();
@@ -120,4 +118,59 @@ Deno.test("l'ordinateur abandonne s'il est trop en retard", () => {
   b.moves = 30;
   const r = G.genmove(b, { level: 0, komi: 0.5, seed: 5, history: new Set([b.hash]), playouts: 250, timeMs: 1500 });
   assert(r.resign, "abandon quand le score est perdu");
+  const hint = G.genmove(b, { level: 0, komi: 0.5, seed: 5, history: new Set([b.hash]), playouts: 250, timeMs: 1500, resign: false });
+  assert(!hint.resign, "le conseil n'abandonne jamais");
+});
+const at = s => pt("ABCDEFGHJ".indexOf(s[0]), 9 - s[1]);
+const place = (bl, wh, turn) => {
+  const xy = s => [G.px(at(s)), G.py(at(s))];
+  return mk(bl.map(xy), wh.map(xy), turn);
+};
+const column = c => [1, 2, 3, 4, 5, 6, 7, 8, 9].map(y => c + y);
+const deadInside = turn => {
+  const b = place([...column("E"), "B8", "B6", "B4", "B2"], [...column("F"), "C7", "C3"], turn);
+  b.moves = 40;
+  return b;
+};
+Deno.test("après deux passes, les pierres mortes sont retirées du score", () => {
+  for (const turn of [BLACK, WHITE]) {
+    const b = deadInside(turn);
+    b.passes = 2;
+    const dead = G.deadStones(b, G.estimateOwnership(b, { komi: 6.5, playouts: 1500, timeMs: 20000, seed: 3 }));
+    assertEquals([...dead].sort(), [at("C7"), at("C3")].sort());
+    assertEquals(G.territoryScore(b, dead, 6.5).margin, 0.5);
+    assertEquals(b.passes, 2, "la partie n'est pas modifiée");
+  }
+});
+Deno.test("après une passe, la capture vise la bonne liberté", () => {
+  const b = place(["B8", "A7", "B6", "D7", "E7"], ["B7", "H2"], WHITE);
+  play(b, PASS);
+  assertEquals(G.genmove(b, { level: 5, komi: 6.5, playouts: 200, timeMs: 20000, seed: 3 }).move, at("C7"));
+});
+Deno.test("une passe en début de partie ne fait pas passer l'ordinateur", () => {
+  for (const stones of [0, 5]) for (const seed of [1, 2, 3]) {
+    const b = new Board();
+    G.placeHandicap(b, stones);
+    if (stones) play(b, at("C5"));
+    play(b, PASS);
+    assertNotEquals(G.genmove(b, { level: 0, komi: stones ? 0.5 : 6.5, playouts: 400, timeMs: 20000, seed }).move, PASS);
+  }
+});
+Deno.test("pas d'abandon si la recherche donne la partie gagnable", () => {
+  const rows = ["OX.......", ".X.......", "XX.......", "OXXXXXX..", "OOOOOXX..", "...OXXXO.", "...OXXXO.", "...OOX.O.", ".....OO.."];
+  const b = new Board();
+  rows.forEach((r, y) => [...r].forEach((c, x) => { if (c !== ".") b.c[pt(x, y)] = c === "X" ? BLACK : WHITE; }));
+  b.moves = 40;
+  assert(!G.genmove(b, { level: 5, komi: 6.5, playouts: 1500, timeMs: 20000, seed: 3 }).resign);
+});
+Deno.test("une pierre déjà morte n'est pas capturée à la place du gros coup", () => {
+  const b = place(["B9", "B8", "A8", "C8", "D8", "D7", "D6", "C5", "D4", "B4"], ["C9", "F8", "F7", "F6", "F4", "G5", "F3", "D2"], BLACK);
+  b.c[at("D9")] = 0; b.moves = 24;
+  assertNotEquals(G.genmove(b, { level: 7, komi: 6.5, playouts: 3000, timeMs: 20000, seed: 3 }).move, at("D9"));
+});
+Deno.test("après une passe, une pierre déjà morte n'est pas capturée", () => {
+  const b = place([...column("E"), "B9", "A8", "B7", "C7", "D8"], [...column("F"), "B8"], WHITE);
+  b.moves = 40;
+  play(b, PASS);
+  assertEquals(G.genmove(b, { level: 5, komi: 6.5, playouts: 2000, timeMs: 20000, seed: 3 }).move, PASS);
 });

@@ -20,8 +20,8 @@ const game = (levelBlack, levelWhite, seed) => {
     if (!play(b, m)) play(b, PASS);
     hist.add(b.hash);
   }
-  const res = G.genmove(b, { level: 20, komi, seed });
-  return G.territoryScore(b, G.deadStones(b, res.ownership), komi).margin > 0 ? BLACK : WHITE;
+  const own = G.estimateOwnership(b, { komi, seed, playouts: 4000 });
+  return G.territoryScore(b, G.deadStones(b, own), komi).margin > 0 ? BLACK : WHITE;
 };
 const match = (strong, weak, label) => {
   let w = 0;
@@ -31,5 +31,5 @@ const match = (strong, weak, label) => {
   }
   console.log(`${label} : ${w} / ${games}`);
 };
-match(12, -1, "niveau 13 kyu contre aléatoire");
-match(16, 2, "niveau 9 kyu contre 23 kyu");
+match(5, -1, "force 5 contre aléatoire");
+match(5, 1, "force 5 contre force 1");
