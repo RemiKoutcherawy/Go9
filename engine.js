@@ -467,7 +467,11 @@ function sekiStones(c) {
   }
   return seki;
 }
-function territoryScore(board, dead, komi) {
+// Seuil au-delà duquel un point d'une région encore ouverte est compté à celui que les simulations lui donnent.
+const OWNED = 0.3;
+// Une région bordée par une seule couleur lui revient entière. Avec ownership, une région encore ouverte (bordée par les deux
+// couleurs) n'est plus ignorée : chacun de ses points va au camp qui le possède nettement, les frontières disputées restent neutres.
+function territoryScore(board, dead, komi, ownership = null) {
   const c = board.c.slice(), terr = { 1: [], 2: [] }, prisoners = [0, board.caps[1], board.caps[2]];
   for (const p of dead) { prisoners[3 - c[p]]++; c[p] = EMPTY; }
   const seki = sekiStones(c);
@@ -487,12 +491,14 @@ function territoryScore(board, dead, komi) {
         else if (v === BLACK || v === WHITE) { touch |= v; if (seki.has(r)) inSeki = true; }
       }
     }
-    if ((touch === BLACK || touch === WHITE) && !inSeki) terr[touch].push(...region);
+    if (inSeki) continue;
+    if (touch === BLACK || touch === WHITE) terr[touch].push(...region);
+    else if (ownership) for (const q of region) { if (ownership[q] >= OWNED) terr[BLACK].push(q); else if (ownership[q] <= -OWNED) terr[WHITE].push(q); }
   }
   return { territory: { 1: terr[1], 2: terr[2] }, prisoners, black: terr[1].length + prisoners[1], white: terr[2].length + prisoners[2] + komi, margin: terr[1].length + prisoners[1] - terr[2].length - prisoners[2] - komi, seki: [...seki] };
 }
 function estimateScore(board, ownership, komi) {
-  return territoryScore(board, deadStones(board, ownership), komi).margin;
+  return territoryScore(board, deadStones(board, ownership), komi, ownership).margin;
 }
 function bensonAlive(board, col) {
   const c = board.c, groups = new Map(), gid = new Int32Array(SIZE).fill(-1), regions = [];

@@ -37,6 +37,7 @@ Un seul `engine.js`, module ES, sert au navigateur, au worker et aux tests.
 - Fin de partie après deux passes consécutives, avec repérage automatique des pierres mortes
 - Score : territoire plus prisonniers, komi 6,5 par défaut
 - Les points en seki ne comptent pour personne
+- Une zone fermée par une seule couleur lui revient entière ; dans une zone encore ouverte, chaque point va au camp qui le possède nettement selon les simulations, les frontières disputées restent neutres. La case Score montre ainsi tous les territoires en cours de partie
 - Après deux passes, une fenêtre montre le score ; en cas de désaccord, la partie reprend jusqu'aux deux passes suivantes
 
 ## Fichiers
