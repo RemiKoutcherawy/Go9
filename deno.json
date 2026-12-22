@@ -1,7 +1,7 @@
 {
   "tasks": {
     "serve": "deno run --allow-net --allow-read --allow-sys jsr:@std/http@^1/file-server . --port 8080",
-    "test": "deno test test/",
+    "test": "deno test --allow-read test/",
     "strength": "deno run test/strength.js",
     "compare": "deno run test/compare.js"
   },
