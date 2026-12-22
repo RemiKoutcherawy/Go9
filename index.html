@@ -2,148 +2,68 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Go 9×9</title>
-<meta name="claude:search" content="Jeu de Go sur un plateau 9×9 contre l'ordinateur, avec un moteur Monte-Carlo original écrit en JavaScript. On pose les pierres sur un goban en bois, on passe, on abandonne, on compte les points avec repérage des pierres mortes, et la force de l'ordinateur s'adapte de 25 kyu à 6 dan. Aussi appelé igo, weiqi ou baduk, avec sauvegarde SGF, indices et analyse des groupes.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#14232a;--bg2:#1c3139;--ink:#f1ece2;--mute:#b7c2c0;--line:#2e4952;--wood:#d9a957;--wood2:#c48d3c;--grid:#3d2a14;--red:#e4572e;--focus:#ffd2c4}
-:root[data-theme=light]{--bg:#1a2c33;--bg2:#223a43}
-*{box-sizing:border-box;min-width:0}
-html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
-header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;padding:18px max(4vw,16px) 6px}
-h1{font:700 clamp(32px,5vw,46px)/1.05 "Shippori Mincho B1",Georgia,serif;margin:0}
-header p{margin:0;color:var(--mute)}
-main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(16px,3vw,36px);padding:12px max(4vw,16px) 28px;max-width:1240px;margin:0 auto;align-items:start}
-@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}}
-#wrap{position:relative;filter:drop-shadow(0 18px 22px rgba(0,0,0,.45))}
-#board{display:block;width:min(100%,calc(100vh - 120px));height:auto;aspect-ratio:1;margin:0 auto;touch-action:manipulation;border-radius:6px;outline:none;cursor:pointer}
+:root{color-scheme:dark;--bg:#14232a;--ink:#f1ece2;--mute:#b7c2c0;--line:#2e4952;--red:#e4572e;--focus:#ffd2c4;--bg2:#1c3139}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif;display:flex;flex-direction:column;min-height:100%;min-height:100dvh}
+header{padding:10px 16px 0;display:flex;align-items:center;justify-content:center;position:relative}
+h1{font:700 22px/1.1 Georgia,serif;margin:0}
+#bGear{position:absolute;right:12px;top:6px;min-width:44px;width:44px;padding:0;font-size:22px;line-height:1}
+#level{margin:6px 16px 0;text-align:center;color:var(--mute);font-size:15px}
+#score{margin:2px 16px 0;min-height:1.2em;text-align:center;color:var(--mute);font-size:15px}
+#score[hidden]{display:none}
+main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 12px 12px;gap:8px;min-height:0}
+#wrap{width:min(100%,calc(100dvh - 168px));max-width:560px}
+#board{display:block;width:100%;height:auto;aspect-ratio:1;touch-action:manipulation;border-radius:6px;outline:none;cursor:pointer}
 #board:focus-visible{outline:3px solid var(--focus);outline-offset:4px}
-aside{display:grid;gap:14px}
-.players{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.pl{background:var(--bg2);border-radius:10px;padding:12px 14px;display:grid;grid-template-columns:auto 1fr;gap:2px 12px;align-items:center;border:2px solid transparent}
-.pl.turn{border-color:var(--red)}
-.pl svg{grid-row:span 2;width:38px;height:38px}
-.pl b{font-weight:600}
-.pl span{color:var(--mute);font-size:14px}
-#status{min-height:3em;font-size:17px;margin:0;padding:10px 14px;background:var(--bg2);border-radius:10px}
-#status small{display:block;color:var(--mute);font-size:14px}
-.btns{display:flex;flex-wrap:wrap;gap:8px}
-button,select,.file{font:500 16px Inter,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);cursor:pointer}
-button:hover,.file:hover{background:#25414b}
-button:focus-visible,select:focus-visible,.file:focus-within,input:focus-visible,textarea:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+#status{margin:0;min-height:1.4em;text-align:center;font-size:16px;padding:0 8px}
+.btns{display:flex;flex-wrap:nowrap;justify-content:center;gap:6px;width:min(100%,560px)}
+button{font:500 16px system-ui,sans-serif;min-height:44px;min-width:0;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);cursor:pointer}
+main .btns button{flex:1 1 0}
+button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 button.main{background:var(--red);border-color:var(--red);color:#fff}
-button.main:hover{background:#cc4421}
-button[aria-pressed=true]{background:#3a2a20;border-color:var(--wood)}
 button:disabled{opacity:.45;cursor:default}
-.file{display:inline-flex;align-items:center}
-.file input{position:absolute;opacity:0;width:1px;height:1px}
-details{background:var(--bg2);border-radius:10px;padding:4px 14px}
-summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
-.row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:6px 0 12px}
-label{display:inline-flex;gap:8px;align-items:center}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:6px 0 12px}
-.stats div{display:grid}
-.stats b{font-size:22px;font-weight:600}
-.stats span{color:var(--mute);font-size:14px}
-#info{margin:0;color:var(--mute);font-size:15px;min-height:1.5em}
-dialog{background:#1f343c;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:20px;max-width:min(520px,calc(100vw - 32px))}
+button[hidden]{display:none}
+dialog{background:#1f343c;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:20px;max-width:min(420px,calc(100vw - 32px))}
 dialog::backdrop{background:rgba(5,10,12,.6)}
-dialog h2{font:700 26px/1.1 "Shippori Mincho B1",Georgia,serif;margin:0 0 12px}
-table{border-collapse:collapse;width:100%;margin:8px 0 14px}
-th,td{padding:6px 8px;text-align:right;border-bottom:1px solid var(--line)}
-th:first-child,td:first-child{text-align:left}
-#scoreResult{font-size:20px;font-weight:600;color:var(--wood)}
-textarea{width:100%;min-height:140px;font:14px/1.4 ui-monospace,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px}
-.rules p{margin:0 0 10px}
+dialog h2{font:700 22px/1.1 Georgia,serif;margin:0 0 14px}
+dialog label{display:flex;gap:10px;align-items:center;min-height:44px}
+dialog p{margin:10px 0 0;color:var(--mute)}
+dialog .btns{margin-top:16px;width:auto;flex-wrap:wrap}
+dialog .btns button{flex:0 0 auto;min-width:96px;padding:0 16px}
+@media(max-width:420px){main .btns button{font-size:13px;padding:0 2px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
 <header>
 <h1>Go 9×9</h1>
-<p>Règles japonaises · moteur Monte-Carlo original · force adaptative de 25 kyu à 6 dan</p>
+<button id="bGear" type="button" aria-label="Options" title="Options">⚙</button>
 </header>
+<p id="level"></p>
+<div id="score" hidden></div>
 <main>
 <div id="wrap"><svg id="board" viewBox="0 0 520 520" tabindex="0" role="grid" aria-label="Goban 9×9. Flèches pour déplacer le curseur, Entrée pour jouer."></svg></div>
-<aside>
-<div class="players">
-<div class="pl" id="plB"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="url(#gB2)"/><defs><radialGradient id="gB2" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#6b6b6b"/><stop offset="1" stop-color="#0d0d0d"/></radialGradient></defs></svg><b id="nameB">Vous</b><span id="capB">0 prisonnier</span></div>
-<div class="pl" id="plW"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="url(#gW2)"/><defs><radialGradient id="gW2" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#c9c3b6"/></radialGradient></defs></svg><b id="nameW">Ordinateur</b><span id="capW">0 prisonnier</span></div>
-</div>
 <p id="status" aria-live="polite">À vous de jouer.</p>
 <div class="btns">
 <button id="bPass" class="main">Passer</button>
 <button id="bUndo">Annuler</button>
-<button id="bHint">Indice</button>
-<button id="bAnal" aria-pressed="false">Analyse</button>
 <button id="bResign">Abandonner</button>
-<button id="bNew">Nouvelle partie</button>
+<button id="bSuggest">Conseil</button>
+<button id="bNext" class="main" hidden>Partie suivante</button>
 </div>
-<p id="info"></p>
-<details open>
-<summary>Force et statistiques</summary>
-<div class="row"><span>Ordinateur : <b id="lvl">25 kyu</b></span><button id="bReset">Remettre à 25 kyu</button></div>
-<div class="stats">
-<div><b id="sGames">0</b><span>parties jouées</span></div>
-<div><b id="sWins">0</b><span>victoires</span></div>
-<div><b id="sAvg">–</b><span>rang moyen</span></div>
-<div><b id="sCommon">–</b><span>rang le plus fréquent</span></div>
-<div><b id="sBest">–</b><span>meilleur rang</span></div>
-</div>
-</details>
-<details>
-<summary>Options de partie</summary>
-<div class="row">
-<label for="oColor">Vous jouez</label>
-<select id="oColor"><option value="1">Noir</option><option value="2">Blanc</option></select>
-<label for="oKomi">Komi</label>
-<select id="oKomi"><option value="0">0</option><option value="0.5">0,5</option><option value="5.5">5,5</option><option value="6.5" selected>6,5</option><option value="7">7</option></select>
-</div>
-<div class="row"><label><input type="checkbox" id="oAdapt" checked> Force adaptative</label></div>
-<p style="margin:0 0 12px;color:var(--mute);font-size:14px">Les options s'appliquent à la prochaine partie.</p>
-</details>
-<details>
-<summary>Fichier SGF et règles</summary>
-<div class="row">
-<button id="bSgf">Copier le SGF</button>
-<label class="file">Ouvrir un fichier SGF<input type="file" id="fSgf" accept=".sgf,text/plain"></label>
-<button id="bPaste">Coller un SGF</button>
-<button id="bRules">Règles du Go</button>
-</div>
-</details>
-</aside>
 </main>
-<dialog id="dScore">
-<h2>Score</h2>
-<table><thead><tr><th></th><th>Noir</th><th>Blanc</th></tr></thead><tbody id="scoreBody"></tbody></table>
-<p id="scoreResult"></p>
-<p style="color:var(--mute);font-size:14px">Règles japonaises : territoire plus prisonniers. Les pierres mortes sont barrées, les territoires marqués d'un carré, les pierres en seki cerclées.</p>
-<div class="btns"><button id="bAccept" class="main">Accepter</button><button id="bDispute">Contester, continuer</button></div>
-</dialog>
-<dialog id="dResign">
-<h2>Abandonner ?</h2>
-<p>Voulez-vous vraiment abandonner cette partie ? Sinon, continuez jusqu'à deux passes de suite : l'ordinateur calculera le score.</p>
-<div class="btns"><button id="bResignYes" class="main">Abandonner</button><button id="bResignNo">Continuer</button></div>
-</dialog>
-<dialog id="dText">
-<h2 id="tTitle">SGF</h2>
-<textarea id="tArea" aria-label="Texte SGF"></textarea>
-<p id="tMsg" style="color:var(--mute);font-size:14px;min-height:1.4em"></p>
-<div class="btns"><button id="tGo" class="main">Copier</button><button id="tClose">Fermer</button></div>
-</dialog>
-<dialog id="dRules" class="rules">
-<h2>Règles du Go</h2>
-<p>Noir et Blanc posent à tour de rôle une pierre sur une intersection libre. Une pierre ne bouge plus ensuite.</p>
-<p>Les pierres reliées par les lignes forment un groupe. Les intersections libres voisines d'un groupe sont ses libertés. Un groupe sans liberté est capturé et retiré : ses pierres deviennent des prisonniers.</p>
-<p>Il est interdit de jouer un coup qui laisse son propre groupe sans liberté, sauf s'il capture. Il est aussi interdit de reprendre immédiatement un ko : il faut d'abord jouer ailleurs.</p>
-<p>Un groupe qui possède deux yeux séparés ne peut jamais être capturé. Deux groupes adverses qui partagent leurs libertés sans pouvoir s'attaquer sont en seki : ils vivent tous les deux.</p>
-<p>Règles japonaises : quand les deux joueurs passent de suite, la partie s'arrête. On retire les pierres mortes, qui deviennent des prisonniers. Chacun compte son territoire (les intersections vides qu'il entoure seul) plus ses prisonniers ; Blanc ajoute le komi, 6,5 par défaut. Les points en seki et les points neutres ne comptent pour personne. En cas de désaccord, la partie reprend.</p>
-<p>Cliquez sur une pierre pour voir l'état de son armée, c'est-à-dire des chaînes qu'elle relie : libertés, yeux, potentiel de territoire, lecture des captures et des échelles, et estimation Monte-Carlo de sa survie. L'ordinateur explique aussi la raison de ses coups quand elle est claire.</p>
-<div class="btns"><button id="rClose" class="main">Fermer</button></div>
+<dialog id="dOpts">
+<h2>Options</h2>
+<label><input type="checkbox" id="oScore"> Score</label>
+<label><input type="checkbox" id="oDead"> Pierres mortes</label>
+<p id="oLevel"></p>
+<p id="oScoreLine" hidden></p>
+<p id="oStats"></p>
+<div class="btns"><button id="oClose" class="main" type="button">Fermer</button></div>
 </dialog>
 <script type="module" src="app.js"></script>
 </body>
