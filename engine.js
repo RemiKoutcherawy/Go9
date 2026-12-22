@@ -129,33 +129,69 @@ function makeRng(seed) {
   let s = seed >>> 0 || 1;
   return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
 }
+function pushTac(out, m) {
+  for (let i = 0; i < out.length; i++) if (out[i] === m) return;
+  out.push(m);
+}
+function saveAtari(b, q, col, opp, out) {
+  const g = groupOf(b, q), esc = g.libs[0];
+  for (const s of g.stones) for (let j = 0; j < 4; j++) {
+    const r = s + DIRS[j];
+    if (b.c[r] === opp && countLibs(b, r, 2) === 1) pushTac(out, lastLib);
+  }
+  let gain = 0;
+  for (let j = 0; j < 4; j++) if (b.c[esc + DIRS[j]] === EMPTY) gain++;
+  if (gain >= 2) pushTac(out, esc);
+}
 function tacticalMoves(b, out) {
   const col = b.turn, opp = 3 - col;
   out.length = 0;
-  if (b.last <= PASS) return out;
-  for (let i = -1; i < 4; i++) {
-    const q = i < 0 ? b.last : b.last + DIRS[i];
-    if (b.c[q] === opp && countLibs(b, q, 2) === 1) out.push(lastLib);
-  }
-  for (let i = 0; i < 4; i++) {
-    const q = b.last + DIRS[i];
-    if (b.c[q] !== col || countLibs(b, q, 2) !== 1) continue;
-    const g = groupOf(b, q), esc = g.libs[0];
-    for (const s of g.stones) for (let j = 0; j < 4; j++) {
-      const r = s + DIRS[j];
-      if (b.c[r] === opp && countLibs(b, r, 2) === 1) out.push(lastLib);
+  if (b.last > PASS) {
+    for (let i = -1; i < 4; i++) {
+      const q = i < 0 ? b.last : b.last + DIRS[i];
+      if (b.c[q] === opp && countLibs(b, q, 2) === 1) pushTac(out, lastLib);
     }
-    let gain = 0;
-    for (let j = 0; j < 4; j++) if (b.c[esc + DIRS[j]] === EMPTY) gain++;
-    if (gain >= 2) out.push(esc);
+    for (let i = 0; i < 4; i++) {
+      const q = b.last + DIRS[i];
+      if (b.c[q] === col && countLibs(b, q, 2) === 1) saveAtari(b, q, col, opp, out);
+    }
+  }
+  for (const p of POINTS) {
+    if (b.c[p] === opp && countLibs(b, p, 2) === 1) pushTac(out, lastLib);
+  }
+  for (const p of POINTS) {
+    if (b.c[p] === col && countLibs(b, p, 2) === 1) saveAtari(b, p, col, opp, out);
   }
   return out;
 }
-const tacBuf = [];
+const tacBuf = [], locBuf = [];
+function addLocal(b, p, col, scratch) {
+  if (b.c[p] !== EMPTY || isEyeish(b, p, col) || !wouldBeLegal(b, p, col) || isSelfAtari(b, p, col, scratch)) return;
+  for (let i = 0; i < locBuf.length; i++) if (locBuf[i] === p) return;
+  locBuf.push(p);
+}
+function localMove(b, rng, scratch) {
+  if (b.last <= PASS || rng() > 0.55) return 0;
+  const col = b.turn;
+  locBuf.length = 0;
+  for (let i = 0; i < 4; i++) {
+    addLocal(b, b.last + DIRS[i], col, scratch);
+    addLocal(b, b.last + DIAG[i], col, scratch);
+  }
+  return locBuf.length ? locBuf[(rng() * locBuf.length) | 0] : 0;
+}
 function playoutMove(b, rng, scratch) {
   const col = b.turn;
   const tac = tacticalMoves(b, tacBuf);
-  for (let i = 0; i < tac.length; i++) if (wouldBeLegal(b, tac[i], col) && !isSelfAtari(b, tac[i], col, scratch)) return tac[i];
+  let chosen = 0, seenTac = 0;
+  for (let i = 0; i < tac.length; i++) {
+    if (!wouldBeLegal(b, tac[i], col) || isSelfAtari(b, tac[i], col, scratch)) continue;
+    seenTac++;
+    if (rng() * seenTac < 1) chosen = tac[i];
+  }
+  if (chosen) return chosen;
+  const local = localMove(b, rng, scratch);
+  if (local) return local;
   const start = (rng() * 81) | 0;
   for (let k = 0; k < 81; k++) {
     const p = POINTS[(start + k) % 81];
@@ -165,13 +201,27 @@ function playoutMove(b, rng, scratch) {
   }
   return PASS;
 }
+const areaSeen = new Uint8Array(SIZE), areaStack = new Int16Array(SIZE), areaCells = new Int16Array(SIZE);
 function areaOwner(b, own) {
+  areaSeen.fill(0);
   for (const p of POINTS) {
     const v = b.c[p];
     if (v === BLACK || v === WHITE) { own[p] = v; continue; }
-    let bl = 0, wh = 0;
-    for (let i = 0; i < 4; i++) { const n = b.c[p + DIRS[i]]; if (n === BLACK) bl = 1; else if (n === WHITE) wh = 1; }
-    own[p] = bl && !wh ? BLACK : wh && !bl ? WHITE : EMPTY;
+    if (areaSeen[p]) continue;
+    let sp = 0, n = 0, bl = 0, wh = 0;
+    areaStack[sp++] = p; areaSeen[p] = 1;
+    while (sp) {
+      const q = areaStack[--sp];
+      areaCells[n++] = q;
+      for (let i = 0; i < 4; i++) {
+        const r = q + DIRS[i], c = b.c[r];
+        if (c === EMPTY && !areaSeen[r]) { areaSeen[r] = 1; areaStack[sp++] = r; }
+        else if (c === BLACK) bl = 1;
+        else if (c === WHITE) wh = 1;
+      }
+    }
+    const owner = bl && !wh ? BLACK : wh && !bl ? WHITE : EMPTY;
+    for (let i = 0; i < n; i++) own[areaCells[i]] = owner;
   }
   return own;
 }
@@ -232,7 +282,8 @@ function selectChild(node) {
   const logn = Math.log(node.n + 1);
   for (const ch of node.children) {
     const n = ch.n + ch.pn, val = n ? (ch.w + ch.pw) / n : 0.5;
-    const beta = ch.rn / (ch.rn + n + ch.rn * n / 3000 + 1e-9);
+    let beta = ch.rn / (ch.rn + n + ch.rn * n / 3000 + 1e-9);
+    if (ch.pn >= 30) beta *= 0.25;
     const rv = ch.rn ? ch.rw / ch.rn : 0.5;
     const v = (1 - beta) * val + beta * rv + 0.15 * Math.sqrt(logn / (ch.n + 1));
     if (v > bv) { bv = v; best = ch; }
@@ -262,7 +313,7 @@ function search(root0, opts) {
       if (b.passes >= 2) break;
     }
     if (b.passes < 2 && node.n >= 2 && !node.children) {
-      expand(node, b, scratch, null, root.kn && node.parent === root ? suggest(b) : null);
+      expand(node, b, scratch, null, opts.knowledge === false ? null : suggest(b));
       if (node.children.length) {
         node = selectChild(node);
         play(b, node.move) || play(b, PASS);
@@ -292,8 +343,80 @@ function search(root0, opts) {
 function rankName(level) {
   return level < 25 ? `${25 - level} kyu` : `${level - 24} dan`;
 }
+const HANDICAP = {
+  2: [[2, 6], [6, 2]],
+  3: [[2, 6], [6, 2], [6, 6]],
+  4: [[2, 2], [6, 2], [2, 6], [6, 6]],
+  5: [[2, 2], [6, 2], [2, 6], [6, 6], [4, 4]],
+  6: [[2, 2], [6, 2], [2, 6], [6, 6], [2, 4], [6, 4]],
+  7: [[2, 2], [6, 2], [2, 6], [6, 6], [2, 4], [6, 4], [4, 4]],
+  8: [[2, 2], [4, 2], [6, 2], [2, 4], [6, 4], [2, 6], [4, 6], [6, 6]],
+  9: [[2, 2], [4, 2], [6, 2], [2, 4], [4, 4], [6, 4], [2, 6], [4, 6], [6, 6]]
+};
+const LEVEL_FLOOR = 0, LEVEL_START = 4, LEVEL_CEIL = 39;
+function placeHandicap(b, n) {
+  const pts = HANDICAP[n] || [];
+  for (const [x, y] of pts) {
+    const p = pt(x, y);
+    b.c[p] = BLACK;
+    b.hash ^= ZOB[BLACK * SIZE + p];
+  }
+  if (pts.length) { b.turn = WHITE; b.moves = pts.length; }
+  return b;
+}
+function levelSetup(level) {
+  const lv = Math.max(LEVEL_FLOOR, Math.min(LEVEL_CEIL, level | 0));
+  if (lv <= 7) {
+    const stones = 9 - lv;
+    return { level: lv, stones, komi: 0.5, strength: 0, label: `25 kyu · ${stones} pierres` };
+  }
+  if (lv === 8) return { level: lv, stones: 0, komi: 0.5, strength: 0, label: "25 kyu · sans komi" };
+  const strength = lv - 9;
+  return { level: lv, stones: 0, komi: 6.5, strength, label: rankName(strength) };
+}
+function urgentReply(board) {
+  const col = board.turn, opp = 3 - col, scratch = new Board();
+  for (const p of POINTS) {
+    if (board.c[p] !== opp || countLibs(board, p, 2) !== 1) continue;
+    if (wouldBeLegal(board, lastLib, col)) return lastLib;
+  }
+  for (const p of POINTS) {
+    if (board.c[p] !== col || countLibs(board, p, 2) !== 1) continue;
+    const lib = lastLib;
+    if (wouldBeLegal(board, lib, col) && !isSelfAtari(board, lib, col, scratch)) return lib;
+    const g = groupOf(board, p);
+    for (const s of g.stones) for (const d of DIRS) {
+      const q = s + d;
+      if (board.c[q] !== opp || countLibs(board, q, 2) !== 1) continue;
+      if (wouldBeLegal(board, lastLib, col)) return lastLib;
+    }
+  }
+  return 0;
+}
+function safeUrgent(board, history) {
+  const col = board.turn, opp = 3 - col, scratch = new Board(), seen = new Set();
+  const repeat = p => {
+    if (!history) return false;
+    scratch.copyFrom(board);
+    scratch.turn = col;
+    return !play(scratch, p) || history.has(scratch.hash);
+  };
+  for (const p of POINTS) {
+    if (board.c[p] !== opp || countLibs(board, p, 2) !== 1) continue;
+    const lib = lastLib;
+    if (seen.has(lib) || !wouldBeLegal(board, lib, col) || repeat(lib)) continue;
+    seen.add(lib);
+    const captured = groupOf(board, p).stones.length;
+    scratch.copyFrom(board);
+    scratch.turn = col;
+    if (!play(scratch, lib)) continue;
+    if (countLibs(scratch, lib, 2) >= 2 || captured >= 2) return lib;
+  }
+  return 0;
+}
 function levelPlayouts(level) {
-  return Math.min(150000, Math.round(60 * Math.pow(1.28, level)));
+  const lv = Math.max(0, level | 0);
+  return Math.min(150000, Math.round(1800 * Math.pow(1.11, lv)));
 }
 function genmove(board, opts) {
   const level = opts.level ?? 10, rng = makeRng((opts.seed ?? 7) ^ 0x5bd1e995);
@@ -310,9 +433,27 @@ function genmove(board, opts) {
   const settled = p => Math.abs(res.ownership[p]) > 0.9;
   const ownScore = estimateScore(board, res.ownership, opts.komi ?? 0) * sign;
   const empties = POINTS.filter(p => board.c[p] === EMPTY), settledRatio = empties.filter(p => Math.abs(res.ownership[p]) > 0.7).length / Math.max(1, empties.length);
-  if (board.last === PASS && board.moves > 0 && ownScore > 0 && settledRatio > 0.85) return { ...out, move: PASS };
-  if (passNode && passNode.n >= 50 && board.moves > 20 && settled(best.move) && winrate(passNode) >= winrate(best) - 0.03) return { ...out, move: PASS };
+  if (board.last === PASS && board.passes === 1) {
+    const urg = urgentReply(board);
+    if (urg) return { ...out, move: urg };
+    const dame = p => {
+      let bl = 0, wh = 0;
+      for (let i = 0; i < 4; i++) { const v = board.c[p + DIRS[i]]; if (v === BLACK) bl = 1; else if (v === WHITE) wh = 1; }
+      return bl && wh;
+    };
+    const contested = POINTS.some(p => board.c[p] === EMPTY && !isEyeish(board, p, col) && !dame(p) && Math.abs(res.ownership[p]) < 0.6);
+    if (!contested || ownScore >= 0 || settledRatio > 0.7) return { ...out, move: PASS };
+  }
+  if (board.last === PASS && board.moves > 0 && ownScore > 0 && settledRatio > 0.7) return { ...out, move: PASS };
+  if (passNode && passNode.n >= 20 && board.moves > 16 && settled(best.move) && winrate(passNode) >= winrate(best) - 0.05) return { ...out, move: PASS };
+  const behind = -ownScore;
+  if (board.moves >= 16 && behind >= 10 && (behind > empties.length || behind >= 18 || (behind >= 12 && settledRatio > 0.65))) return { ...out, move: PASS, resign: true };
   if (rootWin < 0.04 && board.moves > 30 && res.playouts >= 2000) return { ...out, move: PASS, resign: true };
+  const urgent = safeUrgent(board, opts.history);
+  if (urgent) {
+    const why = res.root.kn && res.root.kn.map.get(urgent);
+    return { ...out, move: urgent, reason: why ? REASONS[why.reason] : "" };
+  }
   const temp = Math.max(0, (12 - level) / 6);
   if (temp > 0) {
     const cand = moves.slice(0, 8), ws = cand.map(c => Math.pow(c.n, 1 / temp)), tot = ws.reduce((a, x) => a + x, 0);
@@ -623,4 +764,4 @@ function fromSgf(s) {
   if (!s || s === "tt") return PASS;
   return pt(s.charCodeAt(0) - 97, s.charCodeAt(1) - 97);
 }
-export { sekiStones, tactical, analyze, suggest, REASONS, N, W, SIZE, PASS, EMPTY, BLACK, WHITE, EDGE, DIRS, POINTS, pt, px, py, Board, play, groupOf, countLibs, wouldBeLegal, isEyeish, search, genmove, rankName, levelPlayouts, deadStones, territoryScore, bensonAlive, groupStatus, toCoord, toSgf, fromSgf, makeRng };
+export { sekiStones, tactical, analyze, suggest, REASONS, N, W, SIZE, PASS, EMPTY, BLACK, WHITE, EDGE, DIRS, POINTS, pt, px, py, Board, play, groupOf, countLibs, wouldBeLegal, isEyeish, search, genmove, rankName, levelPlayouts, deadStones, territoryScore, bensonAlive, groupStatus, toCoord, toSgf, fromSgf, makeRng, placeHandicap, levelSetup, LEVEL_FLOOR, LEVEL_START, LEVEL_CEIL };

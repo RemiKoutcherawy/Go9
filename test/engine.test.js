@@ -78,3 +78,46 @@ Deno.test("genmove joue un coup légal", () => {
   assert(r.move === PASS || G.wouldBeLegal(b, r.move, b.turn));
   assertEquals(r.ownership.length, G.SIZE);
 });
+Deno.test("handicap et échelle de niveau", () => {
+  const b = new Board();
+  G.placeHandicap(b, 5);
+  assertEquals(b.turn, WHITE);
+  assertEquals(b.c[pt(4, 4)], BLACK);
+  assertEquals(G.levelSetup(G.LEVEL_START).stones, 5);
+  assertEquals(G.levelSetup(G.LEVEL_FLOOR).stones, 9);
+  assertEquals(G.levelSetup(G.LEVEL_START - 1).stones, 6);
+  assertEquals(G.levelSetup(9).label, "25 kyu");
+  assertEquals(G.levelSetup(G.LEVEL_CEIL).label, "6 dan");
+  assert(G.levelPlayouts(0) >= 1500, "plancher de simulations");
+  assert(G.levelPlayouts(12) > G.levelPlayouts(0));
+  assert(G.levelPlayouts(30) > G.levelPlayouts(12));
+});
+Deno.test("au plancher, une capture évidente est jouée", () => {
+  const b = new Board();
+  seq(b, [[1, 0], [8, 8], [4, 4], [0, 0]]);
+  const r = G.genmove(b, { level: 0, komi: 0.5, seed: 11, history: new Set([b.hash]), playouts: 400, timeMs: 2000 });
+  assertEquals(r.move, pt(0, 1));
+});
+Deno.test("après une passe, l'ordinateur passe si rien d'utile ne reste", () => {
+  const b = new Board();
+  for (let y = 0; y < 9; y++) for (let x = 0; x < 4; x++) b.c[pt(x, y)] = BLACK;
+  for (let y = 0; y < 9; y++) for (let x = 5; x < 9; x++) b.c[pt(x, y)] = WHITE;
+  b.turn = BLACK;
+  b.moves = 40;
+  assert(play(b, PASS));
+  const r = G.genmove(b, { level: 4, komi: 0.5, seed: 9, history: new Set([b.hash]), playouts: 200, timeMs: 1500 });
+  assertEquals(r.move, PASS);
+});
+Deno.test("l'ordinateur abandonne s'il est trop en retard", () => {
+  const open = new Board();
+  G.placeHandicap(open, 5);
+  const early = G.genmove(open, { level: 0, komi: 0.5, seed: 2, history: new Set([open.hash]), playouts: 80, timeMs: 800 });
+  assert(!early.resign, "pas d'abandon au début d'une partie à handicap");
+  const b = new Board();
+  for (let y = 0; y < 9; y++) b.c[pt(4, y)] = BLACK;
+  for (let y = 3; y < 6; y++) { b.c[pt(7, y)] = WHITE; b.c[pt(8, y)] = WHITE; }
+  b.turn = WHITE;
+  b.moves = 30;
+  const r = G.genmove(b, { level: 0, komi: 0.5, seed: 5, history: new Set([b.hash]), playouts: 250, timeMs: 1500 });
+  assert(r.resign, "abandon quand le score est perdu");
+});
