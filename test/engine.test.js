@@ -32,6 +32,14 @@ Deno.test("score japonais", () => {
   assertEquals(t.black, 36);
   assertEquals(t.white, 27);
 });
+Deno.test("territoires d'une région encore ouverte", () => {
+  const b = mk([[2, 4]], [[6, 4]], BLACK), own = new Array(G.SIZE).fill(0);
+  for (const p of G.POINTS) own[p] = G.px(p) < 4 ? 0.8 : G.px(p) > 4 ? -0.8 : 0.1;
+  const open = G.territoryScore(b, new Set(), 6.5, own);
+  assertEquals([open.territory[1].length, open.territory[2].length], [35, 35]);
+  const strict = G.territoryScore(b, new Set(), 6.5);
+  assertEquals([strict.territory[1].length, strict.territory[2].length], [0, 0]);
+});
 Deno.test("seki", () => {
   const b = mk([[1, 0], [1, 1], [1, 2], [1, 3], [0, 3]], [[0, 1], [2, 0], [2, 1], [2, 2], [2, 3], [2, 4], [1, 4], [0, 4]], BLACK);
   const t = G.territoryScore(b, new Set(), 6.5);
