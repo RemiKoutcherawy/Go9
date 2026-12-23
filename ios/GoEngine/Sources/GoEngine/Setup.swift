@@ -1,0 +1,57 @@
+// RNG déterministe (xorshift32), handicap et replay de parties.
+
+// MARK: - makeRng
+
+/// Générateur xorshift32 semé, identique à makeRng en JS.
+/// Retourne une closure qui produit des Double dans [0, 1).
+public func makeRng(_ seed: UInt32) -> () -> Double {
+    var s: UInt32 = seed == 0 ? 1 : seed
+    return {
+        s ^= s << 13
+        s ^= s >> 17
+        s ^= s << 5
+        return Double(s) / 4294967296.0
+    }
+}
+
+// MARK: - HANDICAP
+
+/// Positions des pierres de handicap (coordonnées x, y sur le goban 9x9).
+public let HANDICAP: [Int: [(Int, Int)]] = [
+    2: [(2, 6), (6, 2)],
+    3: [(2, 6), (6, 2), (6, 6)],
+    4: [(2, 2), (6, 2), (2, 6), (6, 6)],
+    5: [(2, 2), (6, 2), (2, 6), (6, 6), (4, 4)],
+    6: [(2, 2), (6, 2), (2, 6), (6, 6), (2, 4), (6, 4)],
+    7: [(2, 2), (6, 2), (2, 6), (6, 6), (2, 4), (6, 4), (4, 4)],
+    8: [(2, 2), (4, 2), (6, 2), (2, 4), (6, 4), (2, 6), (4, 6), (6, 6)],
+    9: [(2, 2), (4, 2), (6, 2), (2, 4), (4, 4), (6, 4), (2, 6), (4, 6), (6, 6)]
+]
+
+// MARK: - placeHandicap
+
+/// Place les pierres de handicap sur le plateau. Les blancs commencent.
+public func placeHandicap(_ b: inout Board, _ n: Int) {
+    let pts = HANDICAP[n] ?? []
+    for (x, y) in pts {
+        let p = pt(x, y)
+        b.c[p] = BLACK
+        b.hash ^= ZOB[Int(BLACK) * SIZE + p]
+    }
+    if !pts.isEmpty { b.turn = WHITE }
+}
+
+// MARK: - replay
+
+/// Rejoue une suite de coups depuis une nouvelle partie (avec handicap éventuel).
+/// Retourne le plateau final et l'historique des hash Zobrist.
+public func replay(_ moves: [Int], _ stones: Int = 0) -> (Board, Set<Int32>) {
+    var b = Board()
+    placeHandicap(&b, stones)
+    var history = Set<Int32>([b.hash])
+    for m in moves {
+        if !play(&b, m) { play(&b, PASS) }
+        history.insert(b.hash)
+    }
+    return (b, history)
+}

@@ -1,4 +1,4 @@
-import * as G from "./engine.js";
+import * as G from "../core/engine.js";
 {
   const byId = id => document.getElementById(id);
   const ui = {
