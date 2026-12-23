@@ -27,7 +27,29 @@ private final class SendableBox<T>: @unchecked Sendable {
 /// est ignoré côté appelant via la comparaison d'id.
 final class EngineClient {
     private let queue = DispatchQueue(label: "RK.Go9.Engine", qos: .userInitiated)
+    private let queueKey = DispatchSpecificKey<UInt8>()
     private var nextId: Int = 0
+
+    init() {
+        queue.setSpecific(key: queueKey, value: 1)
+    }
+
+    /// Exécute un bloc sur la queue moteur de manière synchrone.
+    ///
+    /// NÉCESSAIRE : le moteur GoEngine utilise des variables globales scratch
+    /// (`mark`, `stack`, `stamp`, `lastLib`, `groupSize`...) non thread-safe.
+    /// Tous les appels moteur — y compris `replay()`, `deadStones()`,
+    /// `territoryScore()`, `play()`, `wouldBeLegal()` appelés directement
+    /// depuis le main thread — doivent passer par cette queue pour éviter
+    /// les courses de données avec les recherches MCTS en arrière-plan.
+    ///
+    /// Si déjà sur la queue moteur, exécute directement (évite le deadlock).
+    func sync<T>(_ block: () -> T) -> T {
+        if DispatchQueue.getSpecific(key: queueKey) != nil {
+            return block()
+        }
+        return queue.sync { block() }
+    }
 
     /// Graine RNG : miroir de `(Date.now() & 0xffffff) | 1` dans app.js.
     private func makeSeed() -> UInt32 {

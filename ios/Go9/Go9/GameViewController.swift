@@ -103,9 +103,14 @@ final class GameViewController: UIViewController {
             buttonStack.addArrangedSubview(b)
         }
 
-        // Goban
+        // Goban dans un conteneur qui remplit l'espace entre scoreLabel et statusLabel.
+        // Le goban est centré verticalement et horizontalement dans ce conteneur.
+        let gobanContainer = UIView()
+        gobanContainer.translatesAutoresizingMaskIntoConstraints = false
+
         goban.translatesAutoresizingMaskIntoConstraints = false
         goban.onTap = { [weak self] p in self?.humanPlay(p) }
+        gobanContainer.addSubview(goban)
 
         // Layout
         levelLabel.translatesAutoresizingMaskIntoConstraints = false
@@ -114,7 +119,7 @@ final class GameViewController: UIViewController {
 
         view.addSubview(levelLabel)
         view.addSubview(scoreLabel)
-        view.addSubview(goban)
+        view.addSubview(gobanContainer)
         view.addSubview(statusLabel)
         view.addSubview(buttonStack)
 
@@ -140,11 +145,17 @@ final class GameViewController: UIViewController {
             scoreLabel.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
             scoreLabel.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -16),
 
-            goban.topAnchor.constraint(equalTo: scoreLabel.bottomAnchor, constant: 8),
-            goban.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            // Conteneur du goban : remplit l'espace entre scoreLabel et statusLabel
+            gobanContainer.topAnchor.constraint(equalTo: scoreLabel.bottomAnchor, constant: 8),
+            gobanContainer.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            gobanContainer.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            gobanContainer.bottomAnchor.constraint(equalTo: statusLabel.topAnchor, constant: -8),
+
+            // Goban centré dans le conteneur, carré, taille = min(largeur dispo, hauteur dispo, 560)
+            goban.centerXAnchor.constraint(equalTo: gobanContainer.centerXAnchor),
+            goban.centerYAnchor.constraint(equalTo: gobanContainer.centerYAnchor),
             goban.heightAnchor.constraint(equalTo: goban.widthAnchor),
 
-            statusLabel.topAnchor.constraint(equalTo: goban.bottomAnchor, constant: 8),
             statusLabel.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
             statusLabel.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -16),
 
@@ -155,14 +166,18 @@ final class GameViewController: UIViewController {
             buttonStack.heightAnchor.constraint(equalToConstant: 44),
         ])
 
-        // Largeur du goban : prend l'espace disponible (largeur - 24), plafonné à 560.
-        // La contrainte equalTo est en priorité haute (750) : si l'espace vertical
-        // manque, c'est elle qui cède en premier, réduisant le goban.
-        let gobanWidth = goban.widthAnchor.constraint(equalTo: view.widthAnchor, constant: -24)
+        // Taille du goban : min(largeur conteneur - 24, hauteur conteneur, 560).
+        // Les contraintes de largeur/hauteur sont en priorité haute (750) pour
+        // permettre la réduction si l'espace manque. Le plafond 560 est requis.
+        let gobanWidth = goban.widthAnchor.constraint(equalTo: gobanContainer.widthAnchor, constant: -24)
         gobanWidth.priority = .defaultHigh
+        let gobanHeight = goban.heightAnchor.constraint(equalTo: gobanContainer.heightAnchor)
+        gobanHeight.priority = .defaultHigh
         let gobanMaxWidth = goban.widthAnchor.constraint(lessThanOrEqualToConstant: 560)
         gobanMaxWidth.priority = .required
-        NSLayoutConstraint.activate([gobanWidth, gobanMaxWidth])
+        let gobanMaxHeight = goban.heightAnchor.constraint(lessThanOrEqualTo: gobanContainer.heightAnchor)
+        gobanMaxHeight.priority = .required
+        NSLayoutConstraint.activate([gobanWidth, gobanHeight, gobanMaxWidth, gobanMaxHeight])
     }
 
     private func configureButton(_ button: UIButton, title: String, main: Bool, action: Selector) {
@@ -186,6 +201,13 @@ final class GameViewController: UIViewController {
 
     private func setupOf(_ level: Int? = nil) -> LevelSetup {
         levelSetup(level ?? prefs.level)
+    }
+
+    /// Construit le plateau via la queue moteur sérialisée.
+    /// Évite les courses de données sur les variables globales scratch
+    /// du moteur (replay/utilise mark, stack, stamp...).
+    private func buildBoard() -> Board {
+        engine.sync { S.build() }
     }
 
     private func fresh() -> GameState {
@@ -225,7 +247,7 @@ final class GameViewController: UIViewController {
     // MARK: - Render (miroir de render() dans app.js)
 
     private func render() {
-        let b = S.build()
+        let b = buildBoard()
         goban.board = b
         goban.scoring = S.scoring
         goban.marks = S.marks
@@ -263,7 +285,7 @@ final class GameViewController: UIViewController {
     // MARK: - Flow (miroir de afterMove, engineTurn, humanPlay, etc.)
 
     private func afterMove() {
-        let b = S.build()
+        let b = buildBoard()
         render()
         if S.over || S.scoring != nil { return }
         if b.passes >= 2 && S.moves.count - S.resume >= 2 {
@@ -309,8 +331,8 @@ final class GameViewController: UIViewController {
                     self.finish(winner: self.S.human, byResign: true)
                     return
                 }
-                let b = self.S.build()
-                let m = (result.move != 0 && wouldBeLegal(b, result.move, b.turn)) ? result.move : PASS
+                let b = buildBoard()
+                let m = (result.move != 0 && engine.sync { wouldBeLegal(b, result.move, b.turn) }) ? result.move : PASS
                 self.S.moves.append(m)
                 self.save()
                 self.afterMove()
@@ -320,7 +342,7 @@ final class GameViewController: UIViewController {
 
     private func humanPlay(_ p: Int) {
         if S.over || thinking || S.scoring != nil { return }
-        let b = S.build()
+        let b = buildBoard()
         if b.turn != S.human { return }
         if p != PASS {
             if b.c[p] == 1 || b.c[p] == 2 { return }
@@ -329,7 +351,7 @@ final class GameViewController: UIViewController {
                 statusLine("Coup interdit : ko.")
                 return
             }
-            if !play(&t, p) {
+            if !engine.sync({ play(&t, p) }) {
                 statusLine("Coup interdit.")
                 return
             }
@@ -352,12 +374,15 @@ final class GameViewController: UIViewController {
             guard let self = self else { return }
             self.thinking = false
             if self.S.over { self.render(); return }
-            let b = self.S.build()
+            let b = buildBoard()
             if b.passes < 2 { self.afterMove(); return }
 
             let own = ownership.map { Double($0) }
-            let dead = deadStones(b, own)
-            let score = territoryScore(b, dead, self.S.komi, own)
+            let (dead, score) = engine.sync { () -> (Set<Int>, TerritoryResult) in
+                let dead = deadStones(b, own)
+                let score = territoryScore(b, dead, self.S.komi, own)
+                return (dead, score)
+            }
             self.S.scoring = ScoringInfo(dead: dead, score: score)
             self.render()
             self.showScoreDialog(score)
@@ -378,7 +403,7 @@ final class GameViewController: UIViewController {
             guard let self = self else { return }
             self.S.scoring = nil
             self.S.marks = nil
-            let b = self.S.build()
+            let b = buildBoard()
             if b.turn != self.S.human { self.S.moves.append(PASS) }
             self.S.resume = self.S.moves.count
             self.save()
@@ -450,7 +475,7 @@ final class GameViewController: UIViewController {
 
     @objc private func didTapSuggest() {
         if S.over || thinking || S.scoring != nil { return }
-        let b = S.build()
+        let b = buildBoard()
         if b.turn != S.human { return }
         thinking = true
         render()
@@ -528,10 +553,14 @@ final class GameViewController: UIViewController {
             guard let self = self else { return }
             // Annulation si une analyse plus récente a été lancée ou si l'état a changé
             guard seq == self.markSeq, self.S.moves.count == at else { return }
-            let b = self.S.build()
+            let b = buildBoard()
             let own = ownership.map { Double($0) }
-            let dead = deadStones(b, own)
-            self.S.marks = ScoringInfo(dead: dead, score: territoryScore(b, dead, self.S.komi, own))
+            let (dead, score) = engine.sync { () -> (Set<Int>, TerritoryResult) in
+                let dead = deadStones(b, own)
+                let score = territoryScore(b, dead, self.S.komi, own)
+                return (dead, score)
+            }
+            self.S.marks = ScoringInfo(dead: dead, score: score)
             self.render()
         }
     }
