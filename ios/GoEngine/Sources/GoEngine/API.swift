@@ -4,42 +4,51 @@
 
 import Foundation
 
+// MARK: - Forces
+
+/// Force proposée au joueur, indépendante de son kyu ; strength est un indice dans STRENGTHS.
+public struct Force: Equatable, Sendable {
+    public let label: String
+    public let strength: Int
+}
+
+public let FORCES = [
+    Force(label: "Facile", strength: 1),
+    Force(label: "Moyen", strength: 3),
+    Force(label: "Fort", strength: 7)
+]
+public let FORCE_START = 1
+
 // MARK: - Constantes de niveau
 
-/// Niveaux 0 à 7 : handicap de 9 à 2 pierres ; 8 : sans komi ; ensuite une force de plus par niveau.
+/// Niveaux 0 à 9, de 12 à 3 kyu : le joueur a Noir jusqu'à 8 kyu, Blanc ensuite.
+/// Noir reçoit de 4 à 0 pierres, puis de 0 à 4.
 public let LEVEL_FLOOR = 0
-public let LEVEL_START = 4
-public let LEVEL_CEIL = 8 + STRENGTHS.count
+public let LEVEL_START = 0
+public let LEVEL_CEIL = 9
 
 // MARK: - LevelSetup
 
 public struct LevelSetup: Equatable {
     public let level: Int
+    public let kyu: Int
+    public let human: UInt8
     public let stones: Int
     public let komi: Double
-    public let strength: Int
     public let label: String
 }
 
-/// Configure le niveau de jeu : handicap, komi et force de recherche.
+/// Configure le niveau de jeu : kyu, couleur du joueur, handicap et komi.
+/// Une pierre de handicap : Noir joue le premier coup, sans komi. Le komi de 6,5 ne vaut qu'à égalité.
 public func levelSetup(_ level: Int) -> LevelSetup {
     let lv = max(LEVEL_FLOOR, min(LEVEL_CEIL, level))
-    let label = "Niveau \(lv + 1)"
-    if lv <= 7 {
-        return LevelSetup(
-            level: lv, stones: 9 - lv, komi: 0.5, strength: 0,
-            label: "\(label) · \(9 - lv) pierres"
-        )
-    }
-    if lv == 8 {
-        return LevelSetup(
-            level: lv, stones: 0, komi: 0.5, strength: 0,
-            label: "\(label) · sans komi"
-        )
-    }
+    let kyu = 12 - lv
+    let human = lv <= 4 ? BLACK : WHITE
+    let stones = lv <= 4 ? 4 - lv : lv - 5
+    let handicap = stones > 0 ? " · \(stones) pierre\(stones > 1 ? "s" : "") de handicap" : ""
     return LevelSetup(
-        level: lv, stones: 0, komi: 6.5, strength: lv - 9,
-        label: label
+        level: lv, kyu: kyu, human: human, stones: stones, komi: stones > 0 ? 0.5 : 6.5,
+        label: "\(kyu) kyu · vous jouez \(human == BLACK ? "Noir" : "Blanc")\(handicap)"
     )
 }
 

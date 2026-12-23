@@ -55,7 +55,7 @@ let analyseResult = answer(analyseReq)
 // analyseResult = .analyse(ownership: [Float])
 
 // Configuration de niveau
-let setup = levelSetup(4)  // LevelSetup(level: 4, stones: 5, komi: 0.5, ...)
+let setup = levelSetup(0)  // LevelSetup(level: 0, kyu: 12, human: BLACK, stones: 4, komi: 0.5, ...)
 ```
 
 ## Tests
