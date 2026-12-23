@@ -1,5 +1,7 @@
 const N = 9, W = N + 2, SIZE = W * W, PASS = 0, EMPTY = 0, BLACK = 1, WHITE = 2, EDGE = 3;
 const DIRS = [1, -1, W, -W], DIAG = [W + 1, W - 1, 1 - W, -1 - W];
+let now = () => Date.now();
+const setClock = f => { now = f; };
 const POINTS = [];
 for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) POINTS.push((y + 1) * W + x + 1);
 const pt = (x, y) => (y + 1) * W + x + 1;
@@ -253,11 +255,11 @@ function search(root0, opts) {
   const rng = makeRng(opts.seed ?? 12345), history = opts.history ?? null;
   const b = new Board(), scratch = new Board(), amaf = new Uint8Array(SIZE), own = new Uint8Array(SIZE);
   const ownSum = new Float64Array(SIZE), root = new Node(PASS, 3 - root0.turn, null);
-  const t0 = Date.now(), path = [], capDiff = root0.caps[BLACK] - root0.caps[WHITE];
+  const t0 = now(), path = [], capDiff = root0.caps[BLACK] - root0.caps[WHITE];
   let done = 0;
   root.kn = opts.knowledge === false ? null : suggest(root0);
   expand(root, root0, scratch, history, root.kn);
-  while (done < playouts && (done % 64 !== 0 || Date.now() - t0 < timeLimit)) {
+  while (done < playouts && (done % 64 !== 0 || now() - t0 < timeLimit)) {
     b.copyFrom(root0);
     amaf.fill(0);
     path.length = 0;
@@ -297,7 +299,7 @@ function search(root0, opts) {
   }
   const ownership = new Float32Array(SIZE);
   for (const p of POINTS) ownership[p] = ownSum[p] / Math.max(1, done);
-  return { root, ownership, playouts: done, ms: Date.now() - t0 };
+  return { root, ownership, playouts: done, ms: now() - t0 };
 }
 // Après deux passes, la recherche s'arrêterait aussitôt et compterait vivantes toutes les pierres : on repart de zéro passe.
 function estimateOwnership(board, opts) {
@@ -733,4 +735,4 @@ function answer({ kind, moves, komi, level, stones, seed }, quick = false) {
   if (kind === "hint") return genmove(b, { ...base, playouts: quick ? 4000 : 20000, timeMs: quick ? 2500 : 4000, resign: false });
   return genmove(b, { ...base, level, timeMs: quick ? 700 : MOVE_TIME });
 }
-export { tactical, analyze, suggest, SIZE, PASS, BLACK, WHITE, POINTS, pt, px, py, Board, play, wouldBeLegal, isEyeish, search, estimateOwnership, genmove, STRENGTHS, deadStones, territoryScore, bensonAlive, makeRng, placeHandicap, levelSetup, replay, answer, LEVEL_FLOOR, LEVEL_START, LEVEL_CEIL };
+export { tactical, analyze, suggest, SIZE, PASS, BLACK, WHITE, POINTS, pt, px, py, Board, play, wouldBeLegal, isEyeish, search, estimateOwnership, genmove, STRENGTHS, deadStones, territoryScore, bensonAlive, makeRng, placeHandicap, levelSetup, replay, answer, LEVEL_FLOOR, LEVEL_START, LEVEL_CEIL, setClock };

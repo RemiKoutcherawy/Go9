@@ -8,7 +8,7 @@ const load = async (saved, tag) => {
   globalThis.document = { getElementById: id => els[id] ??= element(), addEventListener() {}, activeElement: null };
   Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) } });
   globalThis.Worker = undefined;
-  await import(`../app.js?${tag}`);
+  await import(`../../web/app.js?${tag}`);
   return { els, game: () => JSON.parse(store.get(KEY)).game };
 };
 const until = async cond => {
@@ -36,7 +36,7 @@ Deno.test("le worker analyse une partie terminée", async () => {
   const sent = [];
   globalThis.onmessage = null;
   globalThis.postMessage = m => sent.push(m);
-  await import("../worker.js");
+  await import("../../web/worker.js");
   globalThis.onmessage({ data: { id: 7, kind: "analyse", moves: [G.pt(4, 4), G.PASS, G.PASS], komi: 6.5, stones: 0, seed: 3 } });
   assertEquals(sent[0].id, 7);
   assertEquals(sent[0].ownership.length, G.SIZE);

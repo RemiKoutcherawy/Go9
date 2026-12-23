@@ -44,14 +44,14 @@ Un seul `engine.js`, module ES, sert au navigateur, au worker et aux tests.
 
 | Fichier | Rôle |
 |---|---|
-| `engine.js` | Règles, recherche Monte-Carlo avec RAVE, estimation des territoires, pierres mortes, seki, score japonais, rejeu d'une partie et réponse aux requêtes de l'interface |
-| `worker.js` | Exécute le moteur hors du fil principal ; sans worker, `app.js` appelle le même code avec des budgets réduits |
-| `app.js` | Interface : goban SVG, boutons, options, statistiques, sauvegarde locale |
+| `core/engine.js` | Règles, recherche Monte-Carlo avec RAVE, estimation des territoires, pierres mortes, seki, score japonais, rejeu d'une partie et réponse aux requêtes de l'interface |
+| `web/worker.js` | Exécute le moteur hors du fil principal ; sans worker, `app.js` appelle le même code avec des budgets réduits |
+| `web/app.js` | Interface : goban SVG, boutons, options, statistiques, sauvegarde locale |
 | `index.html` | Page et styles |
-| `test/engine.test.js` | Tests du moteur |
-| `test/app.test.js` | Tests de la sauvegarde, du rechargement et du worker |
-| `test/strength.js` | Vitesse et parties de contrôle |
-| `test/compare.js` | Comparaison avec et sans couche de connaissances |
+| `core/test/engine.test.js` | Tests du moteur |
+| `core/test/app.test.js` | Tests de la sauvegarde, du rechargement et du worker |
+| `core/test/strength.js` | Vitesse et parties de contrôle |
+| `core/test/compare.js` | Comparaison avec et sans couche de connaissances |
 | `deno.json` | Tâches Deno et import de `@std/assert` |
 
 ## Moteur
@@ -61,7 +61,7 @@ Un seul `engine.js`, module ES, sert au navigateur, au worker et aux tests.
 - Aux niveaux faibles, une capture sûre est jouée sauf si la recherche la juge nettement moins bonne ; ensuite, la recherche décide seule
 - L'ordinateur abandonne seulement si la recherche et le score estimé donnent tous deux la partie perdue, après 30 coups joués
 - Les simulations comptent à la japonaise, par rapport à la position de départ de la recherche : territoire plus prisonniers, de sorte que combler son propre territoire ne rapporte rien, comme au décompte final
-- 17 niveaux, +2 après une victoire et -1 après une défaite : 1 à 8 avec handicap (9 à 2 pierres), 9 sans komi, puis 10 à 17 de 300 à 50 000 simulations par coup, 5 secondes au plus ; les plus faibles jouent avec une part de hasard. Les réglages sont dans `STRENGTHS` (`engine.js`)
+- 17 niveaux, +2 après une victoire et -1 après une défaite : 1 à 8 avec handicap (9 à 2 pierres), 9 sans komi, puis 10 à 17 de 300 à 50 000 simulations par coup, 5 secondes au plus ; les plus faibles jouent avec une part de hasard. Les réglages sont dans `STRENGTHS` (`core/engine.js`)
 
 ## Couche de connaissances
 
