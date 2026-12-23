@@ -3,6 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "GoEngine",
+    platforms: [.iOS(.v18), .macOS(.v15)],
     products: [
         .library(name: "GoEngine", targets: ["GoEngine"])
     ],

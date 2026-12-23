@@ -2,16 +2,19 @@
 
 // MARK: - makeRng
 
-/// Générateur xorshift32 semé, identique à makeRng en JS.
-/// Retourne une closure qui produit des Double dans [0, 1).
-public func makeRng(_ seed: UInt32) -> () -> Double {
-    var s: UInt32 = seed == 0 ? 1 : seed
-    return {
+struct Rng {
+    var s: UInt32
+    init(_ seed: UInt32) { s = seed == 0 ? 1 : seed }
+    @inline(__always) mutating func next() -> Double {
         s ^= s << 13
         s ^= s >> 17
         s ^= s << 5
         return Double(s) / 4294967296.0
     }
+}
+public func makeRng(_ seed: UInt32) -> () -> Double {
+    var r = Rng(seed)
+    return { r.next() }
 }
 
 // MARK: - HANDICAP

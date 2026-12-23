@@ -1,10 +1,6 @@
 import Foundation
 
-// Constantes, tables globales et état scratch — port fidèle de engine.js
-// Les variables globales de scratch (mark, stack, stamp, lastLib, groupSize, readBudget, tacBuf)
-// reproduisent les variables de module JS. Comme en JS, le moteur n'est pas thread-safe :
-// les appels doivent être sérialisés (une seule file d'exécution à la fois).
-// `nonisolated(unsafe)` est assumé : c'est le même modèle de concurrence que le JS original.
+// Constantes, tables globales et horloge — port fidèle de engine.js
 
 public let N = 9
 public let W = N + 2
@@ -43,25 +39,6 @@ public let ZOB: [Int32] = {
     }
     return table
 }()
-
-// --- État scratch global (miroir des variables de module JS) ---
-
-nonisolated(unsafe) var mark = [UInt32](repeating: 0, count: SIZE)
-nonisolated(unsafe) var stack = [Int16](repeating: 0, count: SIZE)
-nonisolated(unsafe) var stamp: UInt32 = 1
-nonisolated(unsafe) var lastLib = 0
-nonisolated(unsafe) var groupSize = 0
-nonisolated(unsafe) var readBudget = 0
-nonisolated(unsafe) var tacBuf: [Int] = []
-
-func nextStamp() -> UInt32 {
-    stamp += 1
-    if stamp == 0xFFFFFFFF {
-        mark = [UInt32](repeating: 0, count: SIZE)
-        stamp = 1
-    }
-    return stamp
-}
 
 // --- Horloge injectable ---
 

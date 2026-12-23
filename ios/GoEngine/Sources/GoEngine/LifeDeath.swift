@@ -101,9 +101,9 @@ public func sekiStones(_ c: [UInt8]) -> Set<Int> {
         var ok = true
         for i in 0..<4 where ok {
             let q = p + DIRS[i]
-            if b.c[q] == 3 - col && countLibs(b, q, 1) == 0 { ok = false }
+            if b.c[q] == 3 - col && countLibs(b, q, 1).count == 0 { ok = false }
         }
-        let res = ok && countLibs(b, p, 2) <= 1
+        let res = ok && countLibs(b, p, 2).count <= 1
         b.c[p] = EMPTY
         return res
     }

@@ -14,6 +14,7 @@ final class GobanView: UIView {
     private let M: CGFloat = 40
     private let STEP: CGFloat = 55
     private let boardSize: CGFloat = 520
+    private let stoneBox: CGFloat = 53
 
     // Couleurs (mêmes valeurs que index.html / app.js)
     private let woodLight = UIColor(red: 0xE2/255, green: 0xB5/255, blue: 0x65/255, alpha: 1)
@@ -36,6 +37,41 @@ final class GobanView: UIView {
 
     // Grain du bois pré-calculé (même RNG seed=42 que le web)
     private lazy var grainPaths: [(UIBezierPath, CGFloat, CGFloat)] = buildGrain()
+    private struct Sprites {
+        let pixelScale: CGFloat
+        let background: UIImage
+        let black: UIImage
+        let white: UIImage
+    }
+    private var sprites: Sprites?
+    private func currentSprites(_ scale: CGFloat) -> Sprites {
+        let pixelScale = scale * max(1, traitCollection.displayScale)
+        if let sprites, sprites.pixelScale == pixelScale { return sprites }
+        let made = Sprites(
+            pixelScale: pixelScale,
+            background: image(boardSize, pixelScale) { ctx in
+                self.drawWood(ctx)
+                self.drawGrain(ctx)
+                self.drawGrid(ctx)
+                self.drawHoshi(ctx)
+            },
+            black: image(stoneBox, pixelScale) { ctx in
+                self.drawStone(ctx, at: CGPoint(x: self.stoneBox / 2, y: self.stoneBox / 2), color: 1)
+            },
+            white: image(stoneBox, pixelScale) { ctx in
+                self.drawStone(ctx, at: CGPoint(x: self.stoneBox / 2, y: self.stoneBox / 2), color: 2)
+            }
+        )
+        sprites = made
+        return made
+    }
+    private func image(_ side: CGFloat, _ pixelScale: CGFloat, _ paint: (CGContext) -> Void) -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = pixelScale
+        format.opaque = false
+        return UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format)
+            .image { paint($0.cgContext) }
+    }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -91,24 +127,23 @@ final class GobanView: UIView {
     override func draw(_ rect: CGRect) {
         guard let board = board else { return }
         let scale = min(bounds.width, bounds.height) / boardSize
+        guard scale > 0 else { return }
         let offsetX = (bounds.width - boardSize * scale) / 2
         let offsetY = (bounds.height - boardSize * scale) / 2
+        let sprites = currentSprites(scale)
 
         let ctx = UIGraphicsGetCurrentContext()!
         ctx.saveGState()
         ctx.translateBy(x: offsetX, y: offsetY)
         ctx.scaleBy(x: scale, y: scale)
 
-        drawWood(ctx)
-        drawGrain(ctx)
-        drawGrid(ctx)
-        drawHoshi(ctx)
+        sprites.background.draw(in: CGRect(x: 0, y: 0, width: boardSize, height: boardSize))
 
         let sc = scoring ?? marks
         let showDeadMark = (scoring != nil) || showDead
         let showScoreMark = (scoring != nil) || showScore
 
-        drawStones(ctx, board, sc, showDeadMark)
+        drawStones(ctx, board, sc, showDeadMark, sprites)
         if showScoreMark, let sc = sc {
             drawSeki(ctx, sc)
             drawTerritory(ctx, sc)
@@ -195,7 +230,7 @@ final class GobanView: UIView {
     }
 
     private func drawStones(_ ctx: CGContext, _ board: Board,
-                            _ sc: ScoringInfo?, _ showDead: Bool) {
+                            _ sc: ScoringInfo?, _ showDead: Bool, _ sprites: Sprites) {
         for p in POINTS {
             let v = board.c[p]
             guard v == 1 || v == 2 else { continue }
@@ -210,8 +245,11 @@ final class GobanView: UIView {
                                         width: 50, height: 48))
 
             // Pierre avec dégradé radial
-            ctx.setAlpha(alpha)
-            drawStone(ctx, at: coord, color: v)
+            ctx.setAlpha(1)
+            let stone = v == 1 ? sprites.black : sprites.white
+            stone.draw(
+                in: CGRect(x: coord.x - stoneBox / 2, y: coord.y - stoneBox / 2, width: stoneBox, height: stoneBox),
+                blendMode: .normal, alpha: alpha)
 
             // Croix rouge sur les pierres mortes probables
             if dead {
