@@ -88,30 +88,60 @@ struct ScoringInfo {
 /// Préférences persistées, miroir de prefs dans web/app.js.
 struct GamePrefs: Codable {
     var level: Int = LEVEL_START
+    var force: Int = 0
+    var language: Language = .french
     var showScore: Bool = false
     var showDead: Bool = false
     var stats: [GameStat] = []
     var game: GameState?
 
     enum CodingKeys: String, CodingKey {
-        case level, showScore, showDead, stats, game
+        case level, force, language, showScore, showDead, stats, game
     }
 }
 
 // MARK: - GameStat
 
 /// Une entrée de statistique de partie terminée.
+/// Miroir du format web v3 : { won, tie, kyu, strength }.
 struct GameStat: Codable {
     let won: Bool
     let tie: Bool
-    let level: Int
+    let kyu: Int
+    let strength: Int
+
+    enum CodingKeys: String, CodingKey {
+        case won, tie, kyu, strength
+    }
+
+    init(won: Bool, tie: Bool, kyu: Int, strength: Int) {
+        self.won = won
+        self.tie = tie
+        self.kyu = kyu
+        self.strength = strength
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        won = try c.decodeIfPresent(Bool.self, forKey: .won) ?? false
+        tie = try c.decodeIfPresent(Bool.self, forKey: .tie) ?? false
+        // Migration v2 : les anciennes stats avaient "level" au lieu de "kyu"/"strength".
+        if let kyu = try? c.decodeIfPresent(Int.self, forKey: .kyu) {
+            self.kyu = kyu
+        } else {
+            self.kyu = 0
+        }
+        self.strength = (try? c.decodeIfPresent(Int.self, forKey: .strength)) ?? 0
+    }
 }
 
 // MARK: - PersistedBlob
 
-/// Structure racine sauvegardée dans UserDefaults (même format JSON que le web).
+/// Structure racine sauvegardée dans UserDefaults (même format JSON que le web v3).
 struct PersistedBlob: Codable {
     var level: Int
+    var force: Int
+    var language: Language?
     var game: GameState?
     var showScore: Bool
     var showDead: Bool
