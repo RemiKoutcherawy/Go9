@@ -14,7 +14,7 @@ public struct Strength: Sendable {
     public let blunder: Double
 }
 
-nonisolated(unsafe) public let STRENGTHS = [
+public let STRENGTHS = [
     Strength(playouts: 300, temp: 2, blunder: 0.24),
     Strength(playouts: 500, temp: 1.2, blunder: 0.12),
     Strength(playouts: 800, temp: 0.6, blunder: 0.04),
