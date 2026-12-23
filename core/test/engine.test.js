@@ -88,14 +88,21 @@ Deno.test("handicap et échelle de niveau", () => {
   G.placeHandicap(b, 5);
   assertEquals(b.turn, WHITE);
   assertEquals(b.c[pt(4, 4)], BLACK);
-  assertEquals(G.levelSetup(G.LEVEL_START).stones, 5);
-  assertEquals(G.levelSetup(G.LEVEL_FLOOR).stones, 9);
-  assertEquals(G.levelSetup(G.LEVEL_START - 1).stones, 6);
   assertEquals(b.moves, 0, "les pierres de handicap ne sont pas des coups");
-  assertEquals(G.levelSetup(0).label, "Niveau 1 · 9 pierres");
-  assertEquals(G.levelSetup(9), { level: 9, stones: 0, komi: 6.5, strength: 0, label: "Niveau 10" });
-  assertEquals(G.levelSetup(G.LEVEL_CEIL).strength, G.STRENGTHS.length - 1);
-  assertEquals(G.levelSetup(99).level, G.LEVEL_CEIL, "les anciens niveaux sont ramenés au maximum");
+  const path = [[12, 1, 4], [11, 1, 3], [10, 1, 2], [9, 1, 1], [8, 1, 0], [7, 2, 0], [6, 2, 1], [5, 2, 2], [4, 2, 3], [3, 2, 4]];
+  assertEquals(G.LEVEL_CEIL - G.LEVEL_FLOOR + 1, path.length);
+  path.forEach(([kyu, human, stones], i) => {
+    const s = G.levelSetup(i);
+    assertEquals([s.level, s.kyu, s.human, s.stones, s.komi], [i, kyu, human, stones, stones ? 0.5 : 6.5]);
+    assertEquals(G.replay([], stones).b.turn, stones >= 2 ? WHITE : BLACK, "Blanc commence à partir de 2 pierres");
+  });
+  assertEquals(G.levelSetup(G.LEVEL_START).kyu, 12);
+  assertEquals(G.levelSetup(0).label, "12 kyu · vous jouez Noir · 4 pierres de handicap");
+  assertEquals(G.levelSetup(5).label, "7 kyu · vous jouez Blanc");
+  assertEquals(G.levelSetup(6).label, "6 kyu · vous jouez Blanc · 1 pierre de handicap");
+  assertEquals(G.levelSetup(99).level, G.LEVEL_CEIL);
+  assertEquals(G.levelSetup(-1).level, G.LEVEL_FLOOR);
+  for (const f of G.FORCES) assert(G.STRENGTHS[f.strength], f.label);
   for (let i = 1; i < G.STRENGTHS.length; i++) assert(G.STRENGTHS[i].playouts > G.STRENGTHS[i - 1].playouts);
 });
 Deno.test("au plancher, une capture évidente est jouée", () => {
