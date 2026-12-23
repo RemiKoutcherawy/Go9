@@ -1,5 +1,19 @@
 import Foundation
-import GoEngine
+@preconcurrency import GoEngine
+
+// MARK: - SendableBox
+
+/// Wrapper `@unchecked Sendable` pour franchir les frontières de queue
+/// avec des types GoEngine non-Sendable. Sûr ici car :
+/// - la DispatchQueue du moteur est sérielle (un seul accès à la fois)
+/// - les valeurs transportées sont des types valeur (structs, Array)
+///   sans état mutable partagé
+/// - le moteur GoEngine est documenté comme non thread-safe, même modèle
+///   que le JS mono-threadé : une seule file d'exécution à la fois
+private final class SendableBox<T>: @unchecked Sendable {
+    let value: T
+    init(_ value: T) { self.value = value }
+}
 
 // MARK: - EngineClient
 
@@ -33,11 +47,13 @@ final class EngineClient {
             stones: stones,
             seed: makeSeed()
         )
+        let completionBox = SendableBox(completion)
         queue.async {
             let result = answer(request, quick: false)
+            let resultBox = SendableBox(result)
             DispatchQueue.main.async {
-                guard case .move(let genmoveResult) = result else { return }
-                completion(genmoveResult)
+                guard case .move(let genmoveResult) = resultBox.value else { return }
+                completionBox.value(genmoveResult)
             }
         }
     }
@@ -53,11 +69,13 @@ final class EngineClient {
             stones: stones,
             seed: makeSeed()
         )
+        let completionBox = SendableBox(completion)
         queue.async {
             let result = answer(request, quick: false)
+            let resultBox = SendableBox(result)
             DispatchQueue.main.async {
-                guard case .analyse(let ownership) = result else { return }
-                completion(ownership)
+                guard case .analyse(let ownership) = resultBox.value else { return }
+                completionBox.value(ownership)
             }
         }
     }
@@ -73,11 +91,13 @@ final class EngineClient {
             stones: stones,
             seed: makeSeed()
         )
+        let completionBox = SendableBox(completion)
         queue.async {
             let result = answer(request, quick: false)
+            let resultBox = SendableBox(result)
             DispatchQueue.main.async {
-                guard case .move(let genmoveResult) = result else { return }
-                completion(genmoveResult)
+                guard case .move(let genmoveResult) = resultBox.value else { return }
+                completionBox.value(genmoveResult)
             }
         }
     }

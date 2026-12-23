@@ -1,5 +1,5 @@
 import UIKit
-import GoEngine
+@preconcurrency import GoEngine
 
 // MARK: - GobanView
 
@@ -35,7 +35,7 @@ final class GobanView: UIView {
     var onTap: ((Int) -> Void)?
 
     // Grain du bois pré-calculé (même RNG seed=42 que le web)
-    private lazy var grainPaths: [UIBezierPath] = buildGrain()
+    private lazy var grainPaths: [(UIBezierPath, CGFloat, CGFloat)] = buildGrain()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
