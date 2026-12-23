@@ -30,7 +30,6 @@ final class GameViewController: UIViewController {
     private var thinking = false
     private var reqId = 0
     private var markSeq = 0
-    private let minimumReplyDelay = 0.15
 
     // Couleurs (mêmes valeurs que index.html)
     private let bgColor = UIColor(red: 0x14/255, green: 0x23/255, blue: 0x2A/255, alpha: 1)
@@ -180,7 +179,7 @@ final class GameViewController: UIViewController {
     }
 
     private func buildBoard() -> Board {
-        S.build()
+        engine.sync { S.build() }
     }
 
     private func fresh() -> GameState {
@@ -289,11 +288,10 @@ final class GameViewController: UIViewController {
         let komi = S.komi
         let strength = S.strength
         let stones = S.stones
-        let earliest = DispatchTime.now() + minimumReplyDelay
 
         engine.genmove(moves: movesSnapshot, komi: komi, level: strength, stones: stones) { [weak self] result in
             guard let self = self else { return }
-            DispatchQueue.main.asyncAfter(deadline: max(earliest, .now())) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) {
                 self.thinking = false
                 guard self.S.moves.count == at, !self.S.over else {
                     self.render()
@@ -304,7 +302,7 @@ final class GameViewController: UIViewController {
                     return
                 }
                 let b = self.buildBoard()
-                let m = (result.move != 0 && wouldBeLegal(b, result.move, b.turn)) ? result.move : PASS
+                let m = (result.move != 0 && self.engine.sync { wouldBeLegal(b, result.move, b.turn) }) ? result.move : PASS
                 self.S.moves.append(m)
                 self.save()
                 self.afterMove()
@@ -323,7 +321,7 @@ final class GameViewController: UIViewController {
                 statusLine(L10n.illegalKo)
                 return
             }
-            if !play(&t, p) {
+            if !engine.sync({ play(&t, p) }) {
                 statusLine(L10n.illegalMove)
                 return
             }
@@ -342,7 +340,7 @@ final class GameViewController: UIViewController {
         let komi = S.komi
         let stones = S.stones
 
-        engine.analyse(moves: movesSnapshot, komi: komi, stones: stones, inBackground: false) { [weak self] ownership in
+        engine.analyse(moves: movesSnapshot, komi: komi, stones: stones) { [weak self] ownership in
             guard let self = self else { return }
             self.thinking = false
             if self.S.over { self.render(); return }
@@ -350,8 +348,11 @@ final class GameViewController: UIViewController {
             if b.passes < 2 { self.afterMove(); return }
 
             let own = ownership.map { Double($0) }
-            let dead = deadStones(b, own)
-            let score = territoryScore(b, dead, self.S.komi, own)
+            let (dead, score) = self.engine.sync { () -> (Set<Int>, TerritoryResult) in
+                let dead = deadStones(b, own)
+                let score = territoryScore(b, dead, self.S.komi, own)
+                return (dead, score)
+            }
             self.S.scoring = ScoringInfo(dead: dead, score: score)
             self.render()
             self.showScoreDialog(score)
@@ -467,7 +468,6 @@ final class GameViewController: UIViewController {
             self.S.hint = result.move
             self.render()
             self.statusLine(L10n.hintMessage(move: result.move, reason: result.reason, chance: result.chance))
-            if self.prefs.showScore || self.prefs.showDead { self.refreshMarks() }
         }
     }
 
@@ -521,7 +521,6 @@ final class GameViewController: UIViewController {
 
     private func refreshMarks() {
         if !prefs.showScore && !prefs.showDead {
-            engine.cancelBackground()
             S.marks = nil
             render()
             return
@@ -538,13 +537,16 @@ final class GameViewController: UIViewController {
         let komi = S.komi
         let stones = S.stones
 
-        engine.analyse(moves: movesSnapshot, komi: komi, stones: stones, inBackground: true) { [weak self] ownership in
+        engine.analyse(moves: movesSnapshot, komi: komi, stones: stones) { [weak self] ownership in
             guard let self = self else { return }
             guard seq == self.markSeq, self.S.moves.count == at else { return }
             let b = self.buildBoard()
             let own = ownership.map { Double($0) }
-            let dead = deadStones(b, own)
-            let score = territoryScore(b, dead, self.S.komi, own)
+            let (dead, score) = self.engine.sync { () -> (Set<Int>, TerritoryResult) in
+                let dead = deadStones(b, own)
+                let score = territoryScore(b, dead, self.S.komi, own)
+                return (dead, score)
+            }
             self.S.marks = ScoringInfo(dead: dead, score: score)
             self.render()
         }
