@@ -19,6 +19,7 @@
 		AA000000000000000000000A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000000A /* Assets.xcassets */; };
 		AA000000000000000000000B /* Base.lproj/LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000000B /* Base.lproj/LaunchScreen.storyboard */; };
 		AA000000000000000000000C /* GoEngine in Frameworks */ = {isa = PBXBuildFile; productRef = CC000000000000000000000C /* GoEngine */; };
+		AA000000000000000000000F /* Localization.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000000F /* Localization.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -36,6 +37,7 @@
 		BB000000000000000000000C /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		BB000000000000000000000D /* Go9.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Go9.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		BB000000000000000000000E /* Go9.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Go9.entitlements; sourceTree = "<group>"; };
+		BB000000000000000000000F /* Localization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Localization.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -70,6 +72,7 @@
 				BB0000000000000000000007 /* Persistence.swift */,
 				BB0000000000000000000008 /* OptionsViewController.swift */,
 				BB0000000000000000000009 /* ScoreViewController.swift */,
+				BB000000000000000000000F /* Localization.swift */,
 				BB000000000000000000000A /* Assets.xcassets */,
 				BB000000000000000000000B /* Base.lproj/LaunchScreen.storyboard */,
 				BB000000000000000000000C /* Info.plist */,
@@ -172,6 +175,7 @@
 				AA0000000000000000000007 /* Persistence.swift in Sources */,
 				AA0000000000000000000008 /* OptionsViewController.swift in Sources */,
 				AA0000000000000000000009 /* ScoreViewController.swift in Sources */,
+				AA000000000000000000000F /* Localization.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -307,7 +311,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DECLARATIVE_NAMESPACE = YES;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = 2GS622B44D;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Go9/Info.plist;
@@ -335,7 +339,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DECLARATIVE_NAMESPACE = YES;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = 2GS622B44D;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Go9/Info.plist;

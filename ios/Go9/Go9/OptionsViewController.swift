@@ -4,11 +4,14 @@ import UIKit
 // MARK: - OptionsViewController
 
 /// Écran d'options, miroir du dialog #dOpts dans web/index.html.
-/// Cases à cocher Score / Pierres mortes, niveau courant, statistiques.
+/// Cases à cocher Score / Pierres mortes, choix de la force de l'ordinateur,
+/// choix de la langue, niveau courant (kyu), statistiques.
 final class OptionsViewController: UIViewController {
 
     var onToggleScore: ((Bool) -> Void)?
     var onToggleDead: ((Bool) -> Void)?
+    var onForceChange: ((Int) -> Void)?
+    var onLanguageChange: ((Language) -> Void)?
 
     private let prefs: GamePrefs
     private let levelText: String
@@ -17,6 +20,8 @@ final class OptionsViewController: UIViewController {
 
     private let scoreSwitch = UISwitch()
     private let deadSwitch = UISwitch()
+    private let forceControl = UISegmentedControl(items: L10n.forceLabels)
+    private let languageControl = UISegmentedControl(items: Language.allCases.map { $0.displayName })
 
     init(prefs: GamePrefs, currentLevel: String, scoreLine: String?, stats: [GameStat]) {
         self.prefs = prefs
@@ -42,13 +47,13 @@ final class OptionsViewController: UIViewController {
         let redColor = UIColor(red: 0xE4/255, green: 0x57/255, blue: 0x2E/255, alpha: 1)
 
         let title = UILabel()
-        title.text = "Options"
+        title.text = L10n.options
         title.font = UIFont(name: "Georgia-Bold", size: 22) ?? .boldSystemFont(ofSize: 22)
         title.textColor = inkColor
 
         // Ligne Score
         let scoreLabel = UILabel()
-        scoreLabel.text = "Score"
+        scoreLabel.text = L10n.score
         scoreLabel.font = .systemFont(ofSize: 16)
         scoreLabel.textColor = inkColor
         scoreSwitch.isOn = prefs.showScore
@@ -62,7 +67,7 @@ final class OptionsViewController: UIViewController {
 
         // Ligne Pierres mortes
         let deadLabel = UILabel()
-        deadLabel.text = "Pierres mortes"
+        deadLabel.text = L10n.deadStones
         deadLabel.font = .systemFont(ofSize: 16)
         deadLabel.textColor = inkColor
         deadSwitch.isOn = prefs.showDead
@@ -74,11 +79,48 @@ final class OptionsViewController: UIViewController {
         deadRow.alignment = .center
         deadLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
 
-        // Niveau
+        // Choix de la force de l'ordinateur
+        let forceLabel = UILabel()
+        forceLabel.text = L10n.computer
+        forceLabel.font = .systemFont(ofSize: 16)
+        forceLabel.textColor = inkColor
+
+        forceControl.selectedSegmentIndex = prefs.force
+        forceControl.addTarget(self, action: #selector(forceChanged), for: .valueChanged)
+
+        let forceRow = UIStackView(arrangedSubviews: [forceLabel, forceControl])
+        forceRow.axis = .horizontal
+        forceRow.spacing = 10
+        forceRow.alignment = .center
+        forceLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
+
+        let forceNote = UILabel()
+        forceNote.text = L10n.forceChangeNote
+        forceNote.font = .systemFont(ofSize: 13)
+        forceNote.textColor = muteColor
+        forceNote.numberOfLines = 0
+
+        // Choix de la langue
+        let languageLabel = UILabel()
+        languageLabel.text = L10n.language
+        languageLabel.font = .systemFont(ofSize: 16)
+        languageLabel.textColor = inkColor
+
+        languageControl.selectedSegmentIndex = Language.allCases.firstIndex(of: prefs.language) ?? 0
+        languageControl.addTarget(self, action: #selector(languageChanged), for: .valueChanged)
+
+        let languageRow = UIStackView(arrangedSubviews: [languageLabel, languageControl])
+        languageRow.axis = .horizontal
+        languageRow.spacing = 10
+        languageRow.alignment = .center
+        languageLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
+
+        // Niveau (kyu)
         let levelLabel = UILabel()
         levelLabel.text = levelText
         levelLabel.font = .systemFont(ofSize: 15)
         levelLabel.textColor = muteColor
+        levelLabel.numberOfLines = 0
 
         // Ligne de score courante
         let scoreLineLabel = UILabel()
@@ -96,7 +138,7 @@ final class OptionsViewController: UIViewController {
 
         // Bouton Fermer
         let closeButton = UIButton(type: .system)
-        closeButton.setTitle("Fermer", for: .normal)
+        closeButton.setTitle(L10n.close, for: .normal)
         closeButton.titleLabel?.font = .systemFont(ofSize: 16, weight: .medium)
         closeButton.backgroundColor = redColor
         closeButton.setTitleColor(.white, for: .normal)
@@ -104,7 +146,8 @@ final class OptionsViewController: UIViewController {
         closeButton.addTarget(self, action: #selector(close), for: .touchUpInside)
 
         let stack = UIStackView(arrangedSubviews: [
-            title, scoreRow, deadRow, levelLabel, scoreLineLabel, statsLabel, closeButton
+            title, scoreRow, deadRow, forceRow, forceNote,
+            languageRow, levelLabel, scoreLineLabel, statsLabel, closeButton
         ])
         stack.axis = .vertical
         stack.spacing = 16
@@ -122,14 +165,10 @@ final class OptionsViewController: UIViewController {
     }
 
     private func statsText() -> String {
-        guard !stats.isEmpty else { return "Aucune partie jouée." }
+        guard !stats.isEmpty else { return L10n.noGamesPlayed }
         let wins = stats.filter { $0.won }.count
         let ties = stats.filter { $0.tie }.count
-        var s = "\(stats.count) partie\(stats.count > 1 ? "s" : "") jouée\(stats.count > 1 ? "s" : ""), \(wins) victoire\(wins > 1 ? "s" : "")"
-        if ties > 0 {
-            s += ", \(ties) égalité\(ties > 1 ? "s" : "")"
-        }
-        return s + "."
+        return L10n.gamesPlayed(stats.count, wins: wins, ties: ties)
     }
 
     @objc private func scoreToggled() {
@@ -138,6 +177,16 @@ final class OptionsViewController: UIViewController {
 
     @objc private func deadToggled() {
         onToggleDead?(deadSwitch.isOn)
+    }
+
+    @objc private func forceChanged() {
+        onForceChange?(forceControl.selectedSegmentIndex)
+    }
+
+    @objc private func languageChanged() {
+        let index = languageControl.selectedSegmentIndex
+        guard Language.allCases.indices.contains(index) else { return }
+        onLanguageChange?(Language.allCases[index])
     }
 
     @objc private func close() {

@@ -51,7 +51,6 @@ final class GameViewController: UIViewController {
     // MARK: - UI Setup
 
     private func setupUI() {
-        // Header : titre + gear
         titleLabel.text = "Go 9×9"
         titleLabel.font = UIFont(name: "Georgia-Bold", size: 22) ?? .boldSystemFont(ofSize: 22)
         titleLabel.textColor = inkColor
@@ -64,35 +63,43 @@ final class GameViewController: UIViewController {
 
         let header = UIView()
         header.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(header)
 
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
         gearButton.translatesAutoresizingMaskIntoConstraints = false
         header.addSubview(titleLabel)
         header.addSubview(gearButton)
 
-        // Niveau + score
+        NSLayoutConstraint.activate([
+            header.heightAnchor.constraint(equalToConstant: 44),
+            titleLabel.centerXAnchor.constraint(equalTo: header.centerXAnchor),
+            titleLabel.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            gearButton.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -16),
+            gearButton.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            gearButton.widthAnchor.constraint(equalToConstant: 44),
+            gearButton.heightAnchor.constraint(equalToConstant: 44),
+        ])
+
         levelLabel.font = .systemFont(ofSize: 15)
         levelLabel.textColor = muteColor
         levelLabel.textAlignment = .center
+        levelLabel.numberOfLines = 0
 
         scoreLabel.font = .systemFont(ofSize: 15)
         scoreLabel.textColor = muteColor
         scoreLabel.textAlignment = .center
         scoreLabel.isHidden = true
 
-        // Status
         statusLabel.font = .systemFont(ofSize: 16)
         statusLabel.textColor = inkColor
         statusLabel.textAlignment = .center
         statusLabel.numberOfLines = 0
+        statusLabel.text = L10n.yourTurn
 
-        // Boutons
-        configureButton(passButton, title: "Passer", main: true, action: #selector(didTapPass))
-        configureButton(undoButton, title: "Annuler", main: false, action: #selector(didTapUndo))
-        configureButton(resignButton, title: "Abandonner", main: false, action: #selector(didTapResign))
-        configureButton(suggestButton, title: "Conseil", main: false, action: #selector(didTapSuggest))
-        configureButton(nextButton, title: "Partie suivante", main: true, action: #selector(didTapNext))
+        configureButton(passButton, title: L10n.pass, main: true, action: #selector(didTapPass))
+        configureButton(undoButton, title: L10n.undo, main: false, action: #selector(didTapUndo))
+        configureButton(resignButton, title: L10n.resign, main: false, action: #selector(didTapResign))
+        configureButton(suggestButton, title: L10n.hint, main: false, action: #selector(didTapSuggest))
+        configureButton(nextButton, title: L10n.nextGame, main: true, action: #selector(didTapNext))
         nextButton.isHidden = true
 
         buttonStack.axis = .horizontal
@@ -102,87 +109,55 @@ final class GameViewController: UIViewController {
         for b in [passButton, undoButton, resignButton, suggestButton, nextButton] {
             buttonStack.addArrangedSubview(b)
         }
-
-        // Goban dans un conteneur qui remplit l'espace entre scoreLabel et statusLabel.
-        // Le goban est centré verticalement et horizontalement dans ce conteneur.
-        let gobanContainer = UIView()
-        gobanContainer.translatesAutoresizingMaskIntoConstraints = false
+        buttonStack.heightAnchor.constraint(equalToConstant: 44).isActive = true
 
         goban.translatesAutoresizingMaskIntoConstraints = false
         goban.onTap = { [weak self] p in self?.humanPlay(p) }
-        gobanContainer.addSubview(goban)
 
-        // Layout
-        levelLabel.translatesAutoresizingMaskIntoConstraints = false
-        scoreLabel.translatesAutoresizingMaskIntoConstraints = false
-        statusLabel.translatesAutoresizingMaskIntoConstraints = false
+        let spacerTop = UIView()
+        spacerTop.translatesAutoresizingMaskIntoConstraints = false
+        let spacerBottom = UIView()
+        spacerBottom.translatesAutoresizingMaskIntoConstraints = false
 
-        view.addSubview(levelLabel)
-        view.addSubview(scoreLabel)
-        view.addSubview(gobanContainer)
-        view.addSubview(statusLabel)
-        view.addSubview(buttonStack)
-
-        NSLayoutConstraint.activate([
-            header.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 10),
-            header.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
-            header.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -16),
-            header.heightAnchor.constraint(equalToConstant: 44),
-
-            titleLabel.centerXAnchor.constraint(equalTo: header.centerXAnchor),
-            titleLabel.centerYAnchor.constraint(equalTo: header.centerYAnchor),
-
-            gearButton.trailingAnchor.constraint(equalTo: header.trailingAnchor),
-            gearButton.centerYAnchor.constraint(equalTo: header.centerYAnchor),
-            gearButton.widthAnchor.constraint(equalToConstant: 44),
-            gearButton.heightAnchor.constraint(equalToConstant: 44),
-
-            levelLabel.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 6),
-            levelLabel.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
-            levelLabel.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -16),
-
-            scoreLabel.topAnchor.constraint(equalTo: levelLabel.bottomAnchor, constant: 2),
-            scoreLabel.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
-            scoreLabel.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -16),
-
-            // Conteneur du goban : remplit l'espace entre scoreLabel et statusLabel
-            gobanContainer.topAnchor.constraint(equalTo: scoreLabel.bottomAnchor, constant: 8),
-            gobanContainer.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            gobanContainer.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            gobanContainer.bottomAnchor.constraint(equalTo: statusLabel.topAnchor, constant: -8),
-
-            // Goban centré dans le conteneur, carré, taille = min(largeur dispo, hauteur dispo, 560)
-            goban.centerXAnchor.constraint(equalTo: gobanContainer.centerXAnchor),
-            goban.centerYAnchor.constraint(equalTo: gobanContainer.centerYAnchor),
-            goban.heightAnchor.constraint(equalTo: goban.widthAnchor),
-
-            statusLabel.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
-            statusLabel.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -16),
-
-            buttonStack.topAnchor.constraint(equalTo: statusLabel.bottomAnchor, constant: 8),
-            buttonStack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 12),
-            buttonStack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -12),
-            buttonStack.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -12),
-            buttonStack.heightAnchor.constraint(equalToConstant: 44),
+        let mainStack = UIStackView(arrangedSubviews: [
+            header, levelLabel, scoreLabel,
+            spacerTop, goban, spacerBottom,
+            statusLabel, buttonStack
         ])
+        mainStack.axis = .vertical
+        mainStack.spacing = 8
+        mainStack.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(mainStack)
 
-        // Taille du goban : min(largeur conteneur - 24, hauteur conteneur, 560).
-        // Les contraintes de largeur/hauteur sont en priorité haute (750) pour
-        // permettre la réduction si l'espace manque. Le plafond 560 est requis.
-        let gobanWidth = goban.widthAnchor.constraint(equalTo: gobanContainer.widthAnchor, constant: -24)
+        goban.centerXAnchor.constraint(equalTo: mainStack.centerXAnchor).isActive = true
+
+        let gobanWidth = goban.widthAnchor.constraint(equalTo: mainStack.widthAnchor, constant: -24)
         gobanWidth.priority = .defaultHigh
-        let gobanHeight = goban.heightAnchor.constraint(equalTo: gobanContainer.heightAnchor)
-        gobanHeight.priority = .defaultHigh
         let gobanMaxWidth = goban.widthAnchor.constraint(lessThanOrEqualToConstant: 560)
         gobanMaxWidth.priority = .required
-        let gobanMaxHeight = goban.heightAnchor.constraint(lessThanOrEqualTo: gobanContainer.heightAnchor)
-        gobanMaxHeight.priority = .required
-        NSLayoutConstraint.activate([gobanWidth, gobanHeight, gobanMaxWidth, gobanMaxHeight])
+        let gobanAspect = goban.heightAnchor.constraint(equalTo: goban.widthAnchor)
+        gobanAspect.priority = .required
+        NSLayoutConstraint.activate([gobanWidth, gobanMaxWidth, gobanAspect])
+
+        let spacerEqual = spacerTop.heightAnchor.constraint(equalTo: spacerBottom.heightAnchor)
+        spacerEqual.priority = .defaultLow
+        spacerEqual.isActive = true
+        spacerTop.setContentHuggingPriority(.defaultLow, for: .vertical)
+        spacerBottom.setContentHuggingPriority(.defaultLow, for: .vertical)
+
+        NSLayoutConstraint.activate([
+            mainStack.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 10),
+            mainStack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
+            mainStack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -16),
+            mainStack.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -12),
+        ])
     }
 
     private func configureButton(_ button: UIButton, title: String, main: Bool, action: Selector) {
         button.setTitle(title, for: .normal)
         button.titleLabel?.font = .systemFont(ofSize: 16, weight: .medium)
+        button.titleLabel?.adjustsFontSizeToFitWidth = true
+        button.titleLabel?.minimumScaleFactor = 0.7
         button.layer.cornerRadius = 8
         button.layer.borderWidth = 1
         if main {
@@ -197,15 +172,12 @@ final class GameViewController: UIViewController {
         button.addTarget(self, action: action, for: .touchUpInside)
     }
 
-    // MARK: - Helpers (miroir des fonctions de app.js)
+    // MARK: - Helpers
 
     private func setupOf(_ level: Int? = nil) -> LevelSetup {
         levelSetup(level ?? prefs.level)
     }
 
-    /// Construit le plateau via la queue moteur sérialisée.
-    /// Évite les courses de données sur les variables globales scratch
-    /// du moteur (replay/utilise mark, stack, stamp...).
     private func buildBoard() -> Board {
         engine.sync { S.build() }
     }
@@ -214,10 +186,10 @@ final class GameViewController: UIViewController {
         let setup = setupOf()
         var s = GameState()
         s.moves = []
-        s.human = 1
+        s.human = setup.human
         s.komi = setup.komi
         s.stones = setup.stones
-        s.strength = setup.strength
+        s.strength = FORCES[prefs.force].strength
         s.over = false
         s.result = ""
         s.hint = 0
@@ -235,16 +207,7 @@ final class GameViewController: UIViewController {
         statusLabel.text = text
     }
 
-    private func fmt(_ v: Double) -> String {
-        let s = String(v)
-        return s.replacingOccurrences(of: ".", with: ",")
-    }
-
-    private func fmtInt(_ v: Int) -> String {
-        String(v)
-    }
-
-    // MARK: - Render (miroir de render() dans app.js)
+    // MARK: - Render
 
     private func render() {
         let b = buildBoard()
@@ -256,7 +219,7 @@ final class GameViewController: UIViewController {
         goban.hint = S.hint
         goban.setNeedsDisplay()
 
-        levelLabel.text = setupOf(S.over ? prefs.level : (S.levelAtStart ?? prefs.level)).label
+        levelLabel.text = L10n.levelLabel(setup: setupOf(S.over ? prefs.level : (S.levelAtStart ?? prefs.level)))
 
         let myTurn = !S.over && !thinking && S.scoring == nil && b.turn == S.human
         passButton.isHidden = S.over
@@ -282,7 +245,16 @@ final class GameViewController: UIViewController {
         fillOptions()
     }
 
-    // MARK: - Flow (miroir de afterMove, engineTurn, humanPlay, etc.)
+    /// Met à jour les titres des boutons après un changement de langue.
+    private func refreshButtonTitles() {
+        passButton.setTitle(L10n.pass, for: .normal)
+        undoButton.setTitle(L10n.undo, for: .normal)
+        resignButton.setTitle(L10n.resign, for: .normal)
+        suggestButton.setTitle(L10n.hint, for: .normal)
+        nextButton.setTitle(L10n.nextGame, for: .normal)
+    }
+
+    // MARK: - Flow
 
     private func afterMove() {
         let b = buildBoard()
@@ -298,9 +270,9 @@ final class GameViewController: UIViewController {
         }
         let last = S.moves.last ?? -1
         if last == PASS {
-            statusLine("L'ordinateur passe.")
+            statusLine(L10n.computerPasses)
         } else {
-            statusLine("À vous de jouer.")
+            statusLine(L10n.yourTurn)
         }
         if prefs.showScore || prefs.showDead {
             refreshMarks()
@@ -310,7 +282,7 @@ final class GameViewController: UIViewController {
     private func engineTurn() {
         thinking = true
         render()
-        statusLine("L'ordinateur réfléchit…")
+        statusLine(L10n.computerThinking)
         let at = S.moves.count
         let movesSnapshot = S.moves
         let komi = S.komi
@@ -319,10 +291,8 @@ final class GameViewController: UIViewController {
 
         engine.genmove(moves: movesSnapshot, komi: komi, level: strength, stones: stones) { [weak self] result in
             guard let self = self else { return }
-            // Délai minimum de 280ms comme dans le web (lisibilité du coup joué)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) {
                 self.thinking = false
-                // Annulation si l'état a changé pendant la réflexion (undo, etc.)
                 guard self.S.moves.count == at, !self.S.over else {
                     self.render()
                     return
@@ -348,11 +318,11 @@ final class GameViewController: UIViewController {
             if b.c[p] == 1 || b.c[p] == 2 { return }
             var t = b
             if p == b.ko {
-                statusLine("Coup interdit : ko.")
+                statusLine(L10n.illegalKo)
                 return
             }
             if !engine.sync({ play(&t, p) }) {
-                statusLine("Coup interdit.")
+                statusLine(L10n.illegalMove)
                 return
             }
         }
@@ -365,7 +335,7 @@ final class GameViewController: UIViewController {
     private func startScoring() {
         thinking = true
         render()
-        statusLine("Deux passes…")
+        statusLine(L10n.twoPasses)
         let movesSnapshot = S.moves
         let komi = S.komi
         let stones = S.stones
@@ -408,7 +378,7 @@ final class GameViewController: UIViewController {
             self.S.resume = self.S.moves.count
             self.save()
             self.render()
-            self.statusLine("La partie continue. Jouez pour régler les groupes contestés, puis passez.")
+            self.statusLine(L10n.gameContinues)
             if self.prefs.showScore || self.prefs.showDead { self.refreshMarks() }
         }
         vc.modalPresentationStyle = .formSheet
@@ -418,12 +388,15 @@ final class GameViewController: UIViewController {
     // MARK: - Finish / Result
 
     private func resultSentence(winner: UInt8, byResign: Bool) -> String {
-        if winner == 0 { return "Égalité." }
-        let verdict = winner == S.human ? "Gagné" : "Perdu"
-        if byResign { return "\(verdict) par abandon." }
+        if winner == 0 { return L10n.tie }
+        let verdict = winner == S.human ? L10n.won : L10n.lost
+        if byResign { return "\(verdict) \(L10n.byResign)." }
         guard let sc = S.scoring else { return "\(verdict)." }
         let m = abs(sc.score.margin)
-        return "\(verdict) de \(fmt(m)) point\(m >= 2 ? "s" : "")."
+        if L10n.current == .french {
+            return "\(verdict) de \(L10n.points(m))."
+        }
+        return "\(verdict) by \(L10n.points(m))."
     }
 
     private func finish(winner: UInt8, byResign: Bool) {
@@ -433,14 +406,17 @@ final class GameViewController: UIViewController {
         let before = prefs.level
         S.over = true
         S.result = tie ? "0" : "\(winner == 1 ? "B" : "W")+\(byResign ? "R" : "")"
-        prefs.stats.append(GameStat(won: won, tie: tie, level: before))
+        prefs.stats.append(GameStat(won: won, tie: tie, kyu: setupOf(before).kyu, strength: S.strength))
         if !tie {
-            prefs.level = max(LEVEL_FLOOR, min(LEVEL_CEIL, prefs.level + (won ? 2 : -1)))
+            prefs.level = max(LEVEL_FLOOR, min(LEVEL_CEIL, prefs.level + (won ? 1 : -1)))
         }
         S.resultLine = resultSentence(winner: winner, byResign: byResign)
+        if won && before == LEVEL_CEIL {
+            S.resultLine! += " " + L10n.congratulations
+        }
         save()
         render()
-        statusLine(S.resultLine ?? "Partie terminée.")
+        statusLine(S.resultLine ?? L10n.gameOver)
     }
 
     private func newGame() {
@@ -479,7 +455,7 @@ final class GameViewController: UIViewController {
         if b.turn != S.human { return }
         thinking = true
         render()
-        statusLine("Recherche d'un coup…")
+        statusLine(L10n.searchingMove)
         let at = S.moves.count
         let movesSnapshot = S.moves
         let komi = S.komi
@@ -491,13 +467,7 @@ final class GameViewController: UIViewController {
             guard self.S.moves.count == at, !self.S.over else { self.render(); return }
             self.S.hint = result.move
             self.render()
-            let advice = self.adviceText(for: result.reason)
-            let chances = result.chance.map { " Vos chances : \(Int(($0 * 100).rounded())) %." } ?? ""
-            if self.S.hint != 0 {
-                self.statusLine("Conseil : \(advice).\(chances)")
-            } else {
-                self.statusLine("Conseil : passer, plus aucun coup ne rapporte.\(chances)")
-            }
+            self.statusLine(L10n.hintMessage(move: result.move, reason: result.reason, chance: result.chance))
         }
     }
 
@@ -506,7 +476,8 @@ final class GameViewController: UIViewController {
     }
 
     @objc private func openOptions() {
-        let vc = OptionsViewController(prefs: prefs, currentLevel: setupOf().label,
+        let vc = OptionsViewController(prefs: prefs,
+                                        currentLevel: L10n.levelLabel(setup: setupOf()),
                                         scoreLine: scoreLineText(), stats: prefs.stats)
         vc.onToggleScore = { [weak self] value in
             guard let self = self else { return }
@@ -521,6 +492,23 @@ final class GameViewController: UIViewController {
             self.save()
             self.refreshMarks()
         }
+        vc.onForceChange = { [weak self] value in
+            guard let self = self else { return }
+            self.prefs.force = value
+            if !self.S.over && !self.thinking
+                && !self.S.moves.indices.contains(where: { self.S.mover($0) == self.S.human }) {
+                self.S.strength = FORCES[value].strength
+            }
+            self.save()
+        }
+        vc.onLanguageChange = { [weak self] language in
+            guard let self = self else { return }
+            self.prefs.language = language
+            L10n.current = language
+            self.save()
+            self.refreshButtonTitles()
+            self.render()
+        }
         vc.modalPresentationStyle = .formSheet
         present(vc, animated: true) { [weak self] in
             if self?.prefs.showScore == true || self?.prefs.showDead == true {
@@ -529,7 +517,7 @@ final class GameViewController: UIViewController {
         }
     }
 
-    // MARK: - Marks / Score refresh (miroir de refreshMarks dans app.js)
+    // MARK: - Marks / Score refresh
 
     private func refreshMarks() {
         if !prefs.showScore && !prefs.showDead {
@@ -551,7 +539,6 @@ final class GameViewController: UIViewController {
 
         engine.analyse(moves: movesSnapshot, komi: komi, stones: stones) { [weak self] ownership in
             guard let self = self else { return }
-            // Annulation si une analyse plus récente a été lancée ou si l'état a changé
             guard seq == self.markSeq, self.S.moves.count == at else { return }
             let b = self.buildBoard()
             let own = ownership.map { Double($0) }
@@ -568,20 +555,21 @@ final class GameViewController: UIViewController {
     private func scoreLineText() -> String? {
         let sc = S.scoring ?? S.marks
         guard let sc = sc else { return nil }
-        return "Score : Noir \(fmt(Double(sc.score.black))), Blanc \(fmt(sc.score.white))."
+        return L10n.scoreLine(black: Double(sc.score.black), white: sc.score.white)
     }
 
     private func fillOptions() {
         let sc = S.scoring ?? S.marks
-        let line = sc.map { "Score : Noir \(fmt(Double($0.score.black))), Blanc \(fmt($0.score.white))." } ?? "Score…"
+        let line = sc.map { L10n.scoreLine(black: Double($0.score.black), white: $0.score.white) } ?? L10n.scorePending
         scoreLabel.isHidden = !prefs.showScore
         scoreLabel.text = prefs.showScore ? line : ""
     }
 
-    // MARK: - Start (miroir de start() dans app.js)
+    // MARK: - Start
 
     private func start() {
         prefs = Persistence.loadPrefs()
+        L10n.current = prefs.language
 
         if let g = prefs.game, !g.over {
             S = g
@@ -598,30 +586,11 @@ final class GameViewController: UIViewController {
             S.over = true
             if S.levelAtStart == nil { S.levelAtStart = prefs.level }
             render()
-            statusLine(g.resultLine ?? "Partie terminée.")
+            statusLine(g.resultLine ?? L10n.gameOver)
             if prefs.showScore || prefs.showDead { refreshMarks() }
         } else {
             newGame()
         }
         fillOptions()
-    }
-
-    // MARK: - Advice (miroir de ADVICE dans app.js)
-
-    private func adviceText(for reason: String?) -> String {
-        guard let reason = reason else { return "le coup marqué" }
-        let map = [
-            "capture": "capturer",
-            "ladder": "prendre en échelle",
-            "save": "sauver la chaîne menacée",
-            "connect": "relier vos groupes",
-            "cut": "couper les groupes adverses",
-            "eye": "faire un œil",
-            "kill": "détruire l'œil adverse",
-            "run": "renforcer le groupe faible",
-            "center": "prendre le centre",
-            "approach": "s'installer près du centre"
-        ]
-        return map[reason] ?? "le coup marqué"
     }
 }

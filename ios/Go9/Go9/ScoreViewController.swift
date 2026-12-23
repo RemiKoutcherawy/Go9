@@ -30,7 +30,7 @@ final class ScoreViewController: UIViewController {
     }
 
     private func fmt(_ v: Double) -> String {
-        String(v).replacingOccurrences(of: ".", with: ",")
+        String(v).replacingOccurrences(of: ".", with: L10n.current == .french ? "," : ".")
     }
 
     private func setupUI() {
@@ -41,7 +41,7 @@ final class ScoreViewController: UIViewController {
         let bg2Color = UIColor(red: 0x1C/255, green: 0x31/255, blue: 0x39/255, alpha: 1)
 
         let title = UILabel()
-        title.text = "Score"
+        title.text = L10n.score
         title.font = UIFont(name: "Georgia-Bold", size: 22) ?? .boldSystemFont(ofSize: 22)
         title.textColor = inkColor
 
@@ -49,12 +49,12 @@ final class ScoreViewController: UIViewController {
         let grid = UIView()
         grid.translatesAutoresizingMaskIntoConstraints = false
 
-        let headers = ["", "Noir", "Blanc"]
+        let headers = ["", L10n.black, L10n.white]
         let rows: [[String]] = [
-            ["Territoire", "\(score.territory[1]?.count ?? 0)", "\(score.territory[2]?.count ?? 0)"],
-            ["Prisonniers", "\(score.prisoners[1])", "\(score.prisoners[2])"],
-            ["Komi", "0", fmt(komi)],
-            ["Total", fmt(Double(score.black)), fmt(score.white)]
+            [L10n.territory, "\(score.territory[1]?.count ?? 0)", "\(score.territory[2]?.count ?? 0)"],
+            [L10n.prisoners, "\(score.prisoners[1])", "\(score.prisoners[2])"],
+            [L10n.komi, "0", fmt(komi)],
+            [L10n.total, fmt(Double(score.black)), fmt(score.white)]
         ]
 
         let allRows: [[String]] = [headers] + rows
@@ -84,7 +84,6 @@ final class ScoreViewController: UIViewController {
                 if colIdx == 2 {
                     label.trailingAnchor.constraint(equalTo: grid.trailingAnchor).isActive = true
                 }
-                // Largeurs de colonnes
                 if colIdx == 0 {
                     label.widthAnchor.constraint(equalToConstant: 120).isActive = true
                 } else {
@@ -103,10 +102,11 @@ final class ScoreViewController: UIViewController {
         let resultLabel = UILabel()
         let m = abs(score.margin)
         if m == 0 {
-            resultLabel.text = "Égalité."
+            resultLabel.text = L10n.tie
+        } else if score.margin > 0 {
+            resultLabel.text = L10n.blackWins(by: m)
         } else {
-            let winner = score.margin > 0 ? "Noir" : "Blanc"
-            resultLabel.text = "\(winner) gagne de \(fmt(m)) point\(m >= 2 ? "s" : "")."
+            resultLabel.text = L10n.whiteWins(by: m)
         }
         resultLabel.font = .systemFont(ofSize: 16, weight: .semibold)
         resultLabel.textColor = inkColor
@@ -115,7 +115,7 @@ final class ScoreViewController: UIViewController {
 
         // Boutons
         let acceptButton = UIButton(type: .system)
-        acceptButton.setTitle("Accepter", for: .normal)
+        acceptButton.setTitle(L10n.accept, for: .normal)
         acceptButton.titleLabel?.font = .systemFont(ofSize: 16, weight: .medium)
         acceptButton.backgroundColor = redColor
         acceptButton.setTitleColor(.white, for: .normal)
@@ -123,8 +123,10 @@ final class ScoreViewController: UIViewController {
         acceptButton.addTarget(self, action: #selector(accept), for: .touchUpInside)
 
         let disputeButton = UIButton(type: .system)
-        disputeButton.setTitle("Contester, continuer", for: .normal)
+        disputeButton.setTitle(L10n.dispute, for: .normal)
         disputeButton.titleLabel?.font = .systemFont(ofSize: 16, weight: .medium)
+        disputeButton.titleLabel?.adjustsFontSizeToFitWidth = true
+        disputeButton.titleLabel?.minimumScaleFactor = 0.7
         disputeButton.backgroundColor = bg2Color
         disputeButton.layer.borderWidth = 1
         disputeButton.layer.borderColor = lineColor.cgColor
