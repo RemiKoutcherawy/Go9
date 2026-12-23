@@ -3,7 +3,7 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 77;
+	objectVersion = 71;
 	objects = {
 
 /* Begin PBXBuildFile section */
@@ -17,7 +17,7 @@
 		AA0000000000000000000008 /* OptionsViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000008 /* OptionsViewController.swift */; };
 		AA0000000000000000000009 /* ScoreViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000009 /* ScoreViewController.swift */; };
 		AA000000000000000000000A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000000A /* Assets.xcassets */; };
-		AA000000000000000000000B /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000000B /* LaunchScreen.storyboard */; };
+		AA000000000000000000000B /* Base.lproj/LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000000B /* Base.lproj/LaunchScreen.storyboard */; };
 		AA000000000000000000000C /* GoEngine in Frameworks */ = {isa = PBXBuildFile; productRef = CC000000000000000000000C /* GoEngine */; };
 /* End PBXBuildFile section */
 
@@ -32,7 +32,7 @@
 		BB0000000000000000000008 /* OptionsViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OptionsViewController.swift; sourceTree = "<group>"; };
 		BB0000000000000000000009 /* ScoreViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScoreViewController.swift; sourceTree = "<group>"; };
 		BB000000000000000000000A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		BB000000000000000000000B /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
+		BB000000000000000000000B /* Base.lproj/LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		BB000000000000000000000C /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		BB000000000000000000000D /* Go9.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Go9.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		BB000000000000000000000E /* Go9.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Go9.entitlements; sourceTree = "<group>"; };
@@ -71,7 +71,7 @@
 				BB0000000000000000000008 /* OptionsViewController.swift */,
 				BB0000000000000000000009 /* ScoreViewController.swift */,
 				BB000000000000000000000A /* Assets.xcassets */,
-				BB000000000000000000000B /* LaunchScreen.storyboard */,
+				BB000000000000000000000B /* Base.lproj/LaunchScreen.storyboard */,
 				BB000000000000000000000C /* Info.plist */,
 				BB000000000000000000000E /* Go9.entitlements */,
 			);
@@ -117,7 +117,7 @@
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
 				LastSwiftUpdateCheck = 1600;
-				LastUpgradeCheck = 1600;
+				LastUpgradeCheck = 2730;
 				TargetAttributes = {
 					FF0000000000000000000001 = {
 						CreatedOnToolsVersion = 16.0;
@@ -134,13 +134,12 @@
 			);
 			mainGroup = EE0000000000000000000001;
 			minimizedProjectReferenceProxies = 1;
-			preferredProjectObjectVersion = 77;
+			packageReferences = (
+				CC0000000000000000000001 /* XCLocalSwiftPackageReference "../GoEngine" */,
+			);
 			productRefGroup = EE0000000000000000000003 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
-			packageReferences = (
-				CC0000000000000000000001 /* XCLocalSwiftPackageReference "GoEngine" */,
-			);
 			targets = (
 				FF0000000000000000000001 /* Go9 */,
 			);
@@ -153,7 +152,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				AA000000000000000000000A /* Assets.xcassets in Resources */,
-				AA000000000000000000000B /* LaunchScreen.storyboard in Resources */,
+				AA000000000000000000000B /* Base.lproj/LaunchScreen.storyboard in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -235,6 +234,7 @@
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 6.0;
@@ -292,6 +292,7 @@
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_VERSION = 6.0;
 				VALIDATE_PRODUCT = YES;
@@ -378,7 +379,7 @@
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
-		CC0000000000000000000001 /* XCLocalSwiftPackageReference "GoEngine" */ = {
+		CC0000000000000000000001 /* XCLocalSwiftPackageReference "../GoEngine" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../GoEngine;
 		};
@@ -387,7 +388,7 @@
 /* Begin XCSwiftPackageProductDependency section */
 		CC000000000000000000000C /* GoEngine */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = CC0000000000000000000001 /* XCLocalSwiftPackageReference "GoEngine" */;
+			package = CC0000000000000000000001 /* XCLocalSwiftPackageReference "../GoEngine" */;
 			productName = GoEngine;
 		};
 /* End XCSwiftPackageProductDependency section */
