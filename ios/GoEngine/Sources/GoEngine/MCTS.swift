@@ -1,48 +1,39 @@
-// MCTS : arbre de recherche, selection, expansion, playouts, backpropagation.
-// Port fidèle de engine.js. Les nœuds sont stockés dans un arena [Node] avec des indices
-// (pas de classe en Swift) — l'ordre d'itération et les calculs sont identiques au JS.
-
 import Foundation
-
-// MARK: - Node
-
-/// Nœud de l'arbre MCTS. En JS c'est une classe avec références parent/enfants ;
-/// en Swift on utilise un arena [Node] et des indices pour rester sans classe.
+import Synchronization
 public struct Node {
     var move: Int
     var color: UInt8
-    var parent: Int              // -1 pour la racine
-    var children: [Int]?         // nil = pas encore étendu
-    var n = 0                    // visites
-    var w = 0                    // victoires
-    var rn = 0                   // visites AMAF (RAVE)
-    var rw = 0                   // victoires AMAF
-    var pn = 0                   // prior visits
-    var pw = 0.0                 // prior wins
-    var kn: SuggestResult?       // connaissances (seulement sur la racine)
+    var children: [Int]?
+    var n = 0
+    var w = 0
+    var kn: SuggestResult?
 }
-
-// MARK: - SearchOptions / SearchResult
-
+public final class CancelToken: Sendable {
+    private let flag = Atomic<Bool>(false)
+    public init() {}
+    public var isCancelled: Bool { flag.load(ordering: .relaxed) }
+    public func cancel() { flag.store(true, ordering: .relaxed) }
+}
 public struct SearchOptions {
-    public var komi: Double = 0
-    public var playouts: Int = 5000
-    public var timeMs: Double = 5000
-    public var seed: UInt32 = 12345
-    public var history: Set<Int32>? = nil
-    public var knowledge: Bool = true
-
+    public var komi: Double
+    public var playouts: Int
+    public var timeMs: Double
+    public var seed: UInt32
+    public var history: Set<Int32>?
+    public var knowledge: Bool
+    public var cancel: CancelToken?
     public init(komi: Double = 0, playouts: Int = 5000, timeMs: Double = 5000,
-                seed: UInt32 = 12345, history: Set<Int32>? = nil, knowledge: Bool = true) {
+                seed: UInt32 = 12345, history: Set<Int32>? = nil, knowledge: Bool = true,
+                cancel: CancelToken? = nil) {
         self.komi = komi
         self.playouts = playouts
         self.timeMs = timeMs
         self.seed = seed
         self.history = history
         self.knowledge = knowledge
+        self.cancel = cancel
     }
 }
-
 public struct SearchResult {
     public let nodes: [Node]
     public let rootIndex: Int
@@ -50,321 +41,206 @@ public struct SearchResult {
     public let playouts: Int
     public let ms: Double
 }
-
-// MARK: - prior
-
-/// Prior pour un coup : valeur initiale et poids, influencés par les connaissances
-/// (suggest), la tactique, la position sur le goban et la proximité du dernier coup.
-func prior(_ b: Board, _ p: Int, _ col: UInt8, _ scratch: inout Board,
-           _ tacSet: Set<Int>, _ kn: SuggestResult?) -> (Double, Int) {
-    if p == PASS {
-        return b.moves > 30 ? (0.5, 10) : (0.1, 20)
+struct FastNode {
+    var pw: Double
+    var n: Int32 = 0
+    var w: Int32 = 0
+    var rn: Int32 = 0
+    var rw: Int32 = 0
+    var first: Int32 = -1
+    var pn: Int16
+    var count: UInt8 = 0
+    var move: UInt8
+    var color: UInt8
+}
+struct Arena {
+    var ptr: UnsafeMutablePointer<FastNode>
+    var count = 0
+    var capacity: Int
+    init(_ n: Int) { capacity = n; ptr = .allocate(capacity: n) }
+    mutating func reserve(_ extra: Int) {
+        if count + extra <= capacity { return }
+        let bigger = UnsafeMutablePointer<FastNode>.allocate(capacity: capacity * 2)
+        bigger.moveInitialize(from: ptr, count: count)
+        ptr.deallocate()
+        ptr = bigger
+        capacity *= 2
     }
-    if let kn = kn, let k = kn.map[p] {
-        return (k.value, k.weight)
+    mutating func add(_ n: FastNode) { (ptr + count).initialize(to: n); count += 1 }
+    @inline(__always) func select(_ i: Int) -> Int {
+        let logn = log(Double(ptr[i].n + 1))
+        let first = Int(ptr[i].first)
+        var best = -1
+        var bv = -1.0
+        var lastN: Int32 = -1
+        var explore = 0.0
+        for k in first..<(first + Int(ptr[i].count)) {
+            let ch = ptr + k
+            let n = Double(ch.pointee.n &+ Int32(ch.pointee.pn))
+            let rn = Double(ch.pointee.rn)
+            let val = (Double(ch.pointee.w) + ch.pointee.pw) / n
+            if ch.pointee.n != lastN {
+                lastN = ch.pointee.n
+                explore = 0.15 * (logn / Double(lastN &+ 1)).squareRoot()
+            }
+            var v = val
+            if ch.pointee.rn > 0 {
+                let beta = rn / (rn + n + rn * n / 3000.0 + 1e-9)
+                v = (1 - beta) * val + beta * (Double(ch.pointee.rw) / rn)
+            }
+            v += explore
+            if v > bv { bv = v; best = k }
+        }
+        return best
     }
-    if let kn = kn, kn.pen[p] != nil {
-        return (0.08, 40)
+}
+func fastPrior(_ f: FastBoard, _ p: Int, _ tac: Bits, _ kn: SuggestResult?) -> (Double, Int) {
+    if p == PASS { return f.moves > 30 ? (0.5, 10) : (0.1, 20) }
+    if let kn {
+        if let k = kn.map[p] { return (k.value, k.weight) }
+        if kn.pen[p] != nil { return (0.08, 40) }
     }
     var v = 0.5
     var wgt = 10
-    if tacSet.contains(p) { v = 0.9; wgt = 30 }
-    if isSelfAtari(b, p, col, &scratch) { v = 0.1; wgt = 30 }
+    if tac & f.t.bit[p] != 0 { v = 0.9; wgt = 30 }
+    if f.selfAtari(p) { v = 0.1; wgt = 30 }
     let x = px(p), y = py(p)
-    let line = min(x, y, N - 1 - x, N - 1 - y)
-    if line == 0 && b.moves < 20 { v -= 0.15; wgt += 10 }
-    if b.last > PASS {
-        let d = abs(px(b.last) - x) + abs(py(b.last) - y)
-        if d <= 2 { v += 0.1; wgt += 5 }
-    }
+    if (x == 0 || y == 0 || x == 8 || y == 8) && f.moves < 20 { v -= 0.15; wgt += 10 }
+    if f.last > PASS && abs(px(f.last) - x) + abs(py(f.last) - y) <= 2 { v += 0.1; wgt += 5 }
     return (max(0.02, min(0.98, v)), wgt)
 }
-
-// MARK: - expand
-
-/// Étend un nœud : crée tous les coups légaux comme enfants, avec leurs priors.
-func expand(_ nodes: inout [Node], _ nodeIdx: Int, _ b: Board, _ scratch: inout Board,
-            _ history: Set<Int32>?, _ kn: SuggestResult?) {
-    let col = b.turn
-    var tacOut: [Int] = []
-    tacticalMoves(b, &tacOut)
-    let tacSet = Set(tacOut)
-
-    var childIndices: [Int] = []
-
-    for p in POINTS {
-        if !wouldBeLegal(b, p, col) || isEyeish(b, p, col) { continue }
-        // À la racine, éviter les répétitions de position (ko, superko)
-        if history != nil && nodes[nodeIdx].parent == -1 {
-            scratch.copyFrom(b)
-            if !play(&scratch, p) || history!.contains(scratch.hash) { continue }
+func fastExpand(_ a: inout Arena, _ i: Int, _ f: FastBoard, _ root: Board?, _ history: Set<Int32>?, _ kn: SuggestResult?) {
+    a.reserve(82)
+    var tac: Bits = 0
+    f.tacticalScan { p in tac |= f.t.bit[p]; return false }
+    let first = a.count
+    var m = f.empty
+    while m != 0 {
+        let p = low(m)
+        m &= m &- 1
+        if !f.legal(p) || f.eyeish(p) { continue }
+        if let history, var s = root {
+            if !play(&s, p) || history.contains(s.hash) { continue }
         }
-        let (pv, pw) = prior(b, p, col, &scratch, tacSet, kn)
-        let childIdx = nodes.count
-        nodes.append(Node(move: p, color: col, parent: nodeIdx, children: nil))
-        nodes[childIdx].pn = pw
-        nodes[childIdx].pw = pv * Double(pw)
-        childIndices.append(childIdx)
+        let (v, w) = fastPrior(f, p, tac, kn)
+        a.add(FastNode(pw: v * Double(w), pn: Int16(w), move: UInt8(p), color: f.turn))
     }
-
-    // Le coup "passe" est toujours un enfant possible
-    let (pv, pw) = prior(b, PASS, col, &scratch, tacSet, kn)
-    let passIdx = nodes.count
-    nodes.append(Node(move: PASS, color: col, parent: nodeIdx, children: nil))
-    nodes[passIdx].pn = pw
-    nodes[passIdx].pw = pv * Double(pw)
-    childIndices.append(passIdx)
-
-    nodes[nodeIdx].children = childIndices
+    let (v, w) = fastPrior(f, PASS, tac, kn)
+    a.add(FastNode(pw: v * Double(w), pn: Int16(w), move: 0, color: f.turn))
+    a.ptr[i].first = Int32(first)
+    a.ptr[i].count = UInt8(a.count - first)
 }
-
-// MARK: - selectChild
-
-/// Sélectionne le meilleur enfant selon la formule UCT + RAVE.
-/// En cas d'égalité, le premier rencontré gagne (comme en JS avec `>` strict).
-func selectChild(_ nodes: [Node], _ nodeIdx: Int) -> Int {
-    let node = nodes[nodeIdx]
-    var best = -1
-    var bv = -1.0
-    let logn = log(Double(node.n + 1))
-    for chIdx in node.children! {
-        let ch = nodes[chIdx]
-        let n = Double(ch.n + ch.pn)
-        let val = n > 0 ? (Double(ch.w) + ch.pw) / n : 0.5
-        let beta = Double(ch.rn) / (Double(ch.rn) + n + Double(ch.rn) * n / 3000.0 + 1e-9)
-        let rv = ch.rn > 0 ? Double(ch.rw) / Double(ch.rn) : 0.5
-        let v = (1 - beta) * val + beta * rv + 0.15 * sqrt(logn / Double(ch.n + 1))
-        if v > bv { bv = v; best = chIdx }
-    }
-    return best
-}
-
-// MARK: - tacticalMoves
-
-/// Coups tactiques autour du dernier coup joué : captures et sauvegardes en atari.
-func tacticalMoves(_ b: Board, _ out: inout [Int]) {
-    let col = b.turn
-    let opp: UInt8 = 3 - col
-    out.removeAll()
-    if b.last <= PASS { return }
-    // Captures : les groupes adverses en atari adjacents au dernier coup
-    for i in -1..<4 {
-        let q = i < 0 ? b.last : b.last + DIRS[i]
-        if b.c[q] == opp && countLibs(b, q, 2) == 1 {
-            out.append(lastLib)
+struct Tally {
+    var planes = [Bits](repeating: 0, count: 32)
+    @inline(__always) mutating func add(_ x: Bits) {
+        var carry = x
+        var i = 0
+        while carry != 0 {
+            let next = planes[i] & carry
+            planes[i] ^= carry
+            carry = next
+            i &+= 1
         }
     }
-    // Sauvegardes : nos groupes en atari adjacents au dernier coup
-    for i in 0..<4 {
-        let q = b.last + DIRS[i]
-        if b.c[q] != col || countLibs(b, q, 2) != 1 { continue }
-        let g = groupOf(b, q)
-        let esc = g.libs[0]
-        // Capturer les pierres adverses en atari adjacentes au groupe
-        for s in g.stones {
-            for j in 0..<4 {
-                let r = s + DIRS[j]
-                if b.c[r] == opp && countLibs(b, r, 2) == 1 {
-                    out.append(lastLib)
-                }
-            }
-        }
-        // Étendre si la fuite donne au moins 2 nouvelles libertés
-        var gain = 0
-        for j in 0..<4 {
-            if b.c[esc + DIRS[j]] == EMPTY { gain += 1 }
-        }
-        if gain >= 2 { out.append(esc) }
+    func at(_ p: Int) -> Int {
+        var s = 0
+        for i in 0..<32 where planes[i] >> Bits(p) & 1 != 0 { s += 1 << i }
+        return s
     }
 }
-
-// MARK: - playoutMove
-
-/// Choisit un coup pour le playout : tactique d'abord, sinon aléatoire
-/// (en évitant les yeux et les self-ataris).
-func playoutMove(_ b: Board, _ rng: () -> Double, _ scratch: inout Board) -> Int {
-    let col = b.turn
-    tacticalMoves(b, &tacBuf)
-    for i in 0..<tacBuf.count {
-        if wouldBeLegal(b, tacBuf[i], col) && !isSelfAtari(b, tacBuf[i], col, &scratch) {
-            return tacBuf[i]
-        }
-    }
-    let start = Int(rng() * 81.0)
-    for k in 0..<81 {
-        let p = POINTS[(start + k) % 81]
-        if b.c[p] != EMPTY || isEyeish(b, p, col) || !wouldBeLegal(b, p, col) { continue }
-        if isSelfAtari(b, p, col, &scratch) && rng() < 0.9 { continue }
-        return p
-    }
-    return PASS
-}
-
-// MARK: - areaOwner
-
-/// Détermine le propriétaire de chaque point à la fin d'un playout :
-/// les pierres gardent leur couleur, les points vides sont attribués
-/// selon les couleurs adjacentes.
-func areaOwner(_ b: Board, _ own: inout [UInt8]) {
-    for p in POINTS {
-        let v = b.c[p]
-        if v == BLACK || v == WHITE {
-            own[p] = v
-            continue
-        }
-        var bl = false, wh = false
-        for i in 0..<4 {
-            let n = b.c[p + DIRS[i]]
-            if n == BLACK { bl = true }
-            else if n == WHITE { wh = true }
-        }
-        own[p] = bl && !wh ? BLACK : wh && !bl ? WHITE : EMPTY
-    }
-}
-
-// MARK: - playout
-
-/// Joue une partie complète aléatoire depuis la position actuelle.
-/// Met à jour amaf (All-Moves-As-First) et own (propriétaire de chaque point).
-func playout(_ b: inout Board, _ rng: () -> Double, _ scratch: inout Board,
-             _ amaf: inout [UInt8], _ own: inout [UInt8]) {
-    var limit = 200
-    while b.passes < 2 && limit > 0 {
-        limit -= 1
-        let col = b.turn
-        let p = playoutMove(b, rng, &scratch)
-        if p != PASS && amaf[p] == 0 { amaf[p] = col }
-        if !play(&b, p) { play(&b, PASS) }
-    }
-    areaOwner(b, &own)
-}
-
-// MARK: - japaneseScore
-
-/// Décompte japonais d'une simulation, rapporté à la position de départ :
-/// un point vide au départ compte pour celui qui le possède à la fin ;
-/// une pierre de départ prise donne un prisonnier à l'adversaire et son point
-/// à qui le possède.
-func japaneseScore(_ rootC: [UInt8], _ capDiff: Int, _ own: [UInt8]) -> Double {
-    var s = Double(capDiff)
-    for p in POINTS {
-        let r = rootC[p]
-        let o = own[p]
-        let v: Double = o == BLACK ? 1 : o == WHITE ? -1 : 0
-        if r == EMPTY {
-            s += v
-        } else if o != r {
-            s += v + (r == BLACK ? -1 : 1)
-        }
-    }
-    return s
-}
-
-// MARK: - search
-
-/// Recherche MCTS principale. Retourne l'arbre, l'ownership moyen,
-/// le nombre de playouts effectués et le temps écoulé.
 public func search(_ root0: Board, _ opts: SearchOptions) -> SearchResult {
-    let komi = opts.komi
-    let playouts = opts.playouts
-    let timeLimit = opts.timeMs
-    let rng = makeRng(opts.seed)
-    let history = opts.history
-
-    var b = Board()
-    var scratch = Board()
-    var amaf = [UInt8](repeating: 0, count: SIZE)
-    var own = [UInt8](repeating: 0, count: SIZE)
-    var ownSum = [Double](repeating: 0, count: SIZE)
-
-    var nodes = [Node]()
-    let rootIndex = 0
-    nodes.append(Node(move: PASS, color: 3 - root0.turn, parent: -1, children: nil))
-
     let t0 = now()
-    var path: [Int] = []
-    let capDiff = root0.caps[Int(BLACK)] - root0.caps[Int(WHITE)]
-    var done = 0
-
-    // Connaissances statiques sur la position racine
+    let root = FastBoard(root0)
+    var b = FastBoard()
+    defer { root.free(); b.free() }
+    let t = root.t
+    var rng = Rng(opts.seed)
+    var a = Arena(1 << 14)
+    defer { a.ptr.deallocate() }
+    a.add(FastNode(pw: 0, pn: 0, move: 0, color: 3 - root0.turn))
     let rootKn = opts.knowledge ? suggest(root0) : nil
-    nodes[rootIndex].kn = rootKn
-    expand(&nodes, rootIndex, root0, &scratch, history, rootKn)
-
-    while done < playouts && (done % 64 != 0 || now() - t0 < timeLimit) {
-        b.copyFrom(root0)
-        amaf = [UInt8](repeating: 0, count: SIZE)
-        path.removeAll()
-        var nodeIdx = rootIndex
-        path.append(nodeIdx)
-
-        // --- Selection : descendre l'arbre jusqu'à une feuille ---
-        while nodes[nodeIdx].children != nil && !nodes[nodeIdx].children!.isEmpty {
-            nodeIdx = selectChild(nodes, nodeIdx)
-            let move = nodes[nodeIdx].move
-            if !play(&b, move) { play(&b, PASS) }
-            if move != PASS && amaf[move] == 0 { amaf[move] = nodes[nodeIdx].color }
-            path.append(nodeIdx)
+    fastExpand(&a, 0, root, root0, opts.history, rootKn)
+    let capDiff = root0.caps[1] - root0.caps[2]
+    var path = [Int](repeating: 0, count: 512)
+    var blackTally = Tally()
+    var whiteTally = Tally()
+    var done = 0
+    while done < opts.playouts && (done % 64 != 0 || (now() - t0 < opts.timeMs && opts.cancel?.isCancelled != true)) {
+        b.copyFrom(root)
+        var amafB: Bits = 0
+        var amafW: Bits = 0
+        var depth = 1
+        var i = 0
+        path[0] = 0
+        @inline(__always) func record(_ p: Int) {
+            let bp = t.bit[p]
+            if (amafB | amafW) & bp != 0 { return }
+            if b.turn == BLACK { amafB |= bp } else { amafW |= bp }
+        }
+        @inline(__always) func descend() {
+            i = a.select(i)
+            let p = Int(a.ptr[i].move)
+            if p == PASS { b.pass() } else { record(p); b.playLegal(p) }
+            if depth == path.count { path.append(contentsOf: repeatElement(0, count: depth)) }
+            path[depth] = i
+            depth &+= 1
+        }
+        while a.ptr[i].first >= 0 {
+            descend()
             if b.passes >= 2 { break }
         }
-
-        // --- Expansion : étendre la feuille si elle a été visitée au moins 2 fois ---
-        if b.passes < 2 && nodes[nodeIdx].n >= 2 && nodes[nodeIdx].children == nil {
-            let kn = (rootKn != nil && nodes[nodeIdx].parent == rootIndex) ? suggest(b) : nil
-            expand(&nodes, nodeIdx, b, &scratch, nil, kn)
-            if let children = nodes[nodeIdx].children, !children.isEmpty {
-                nodeIdx = selectChild(nodes, nodeIdx)
-                let move = nodes[nodeIdx].move
-                if !play(&b, move) { play(&b, PASS) }
-                if move != PASS && amaf[move] == 0 { amaf[move] = nodes[nodeIdx].color }
-                path.append(nodeIdx)
-            }
+        if b.passes < 2 && a.ptr[i].n >= 2 && a.ptr[i].first < 0 {
+            let kn = rootKn != nil && depth == 2 ? suggest(b.toBoard()) : nil
+            fastExpand(&a, i, b, nil, nil, kn)
+            descend()
         }
-
-        // --- Play-out : simulation aléatoire jusqu'à la fin ---
-        playout(&b, rng, &scratch, &amaf, &own)
-
-        // --- Évaluation du résultat ---
-        let score = japaneseScore(root0.c, capDiff, own) - komi
-        for p in POINTS {
-            ownSum[p] += own[p] == BLACK ? 1 : own[p] == WHITE ? -1 : 0
+        var limit = 200
+        while b.passes < 2 && limit > 0 {
+            limit &-= 1
+            let p = b.playoutMove(&rng)
+            if p == PASS { b.pass() } else { record(p); b.playLegal(p) }
         }
-        let winner: UInt8 = score > 0 ? BLACK : WHITE
-
-        // --- Backpropagation : remonter le chemin et mettre à jour les stats ---
-        for ndIdx in path {
-            nodes[ndIdx].n += 1
-            if nodes[ndIdx].color == winner { nodes[ndIdx].w += 1 }
-            guard let children = nodes[ndIdx].children else { continue }
-            for chIdx in children {
-                let ch = nodes[chIdx]
-                if ch.move == PASS || amaf[ch.move] != ch.color { continue }
-                nodes[chIdx].rn += 1
-                if ch.color == winner { nodes[chIdx].rw += 1 }
+        let db = dilate(b.black)
+        let dw = dilate(b.white)
+        let ob = b.black | (b.empty & db & ~dw)
+        let ow = b.white | (b.empty & dw & ~db)
+        blackTally.add(ob)
+        whiteTally.add(ow)
+        let score = capDiff + (ob & ~root.black).nonzeroBitCount - (ow & ~root.white).nonzeroBitCount
+            - (root.black & ~ob).nonzeroBitCount + (root.white & ~ow).nonzeroBitCount
+        let winner: UInt8 = Double(score) - opts.komi > 0 ? BLACK : WHITE
+        for d in 0..<depth {
+            let nd = a.ptr + path[d]
+            nd.pointee.n &+= 1
+            if nd.pointee.color == winner { nd.pointee.w &+= 1 }
+            let first = Int(nd.pointee.first)
+            if first < 0 { continue }
+            let col = 3 - nd.pointee.color
+            let hits = col == BLACK ? amafB : amafW
+            let won: Int32 = col == winner ? 1 : 0
+            for k in first..<(first + Int(nd.pointee.count)) {
+                let ch = a.ptr + k
+                let hit: Int32 = hits & t.bit[Int(ch.pointee.move)] != 0 ? 1 : 0
+                ch.pointee.rn &+= hit
+                ch.pointee.rw &+= hit & won
             }
         }
         done += 1
     }
-
-    // Ownership moyen sur tous les playouts (Float32 comme en JS)
     var ownership = [Float](repeating: 0, count: SIZE)
     for p in POINTS {
-        ownership[p] = Float(ownSum[p] / Double(max(1, done)))
+        ownership[p] = Float(Double(blackTally.at(p) - whiteTally.at(p)) / Double(max(1, done)))
     }
-
-    return SearchResult(
-        nodes: nodes,
-        rootIndex: rootIndex,
-        ownership: ownership,
-        playouts: done,
-        ms: now() - t0
-    )
+    let first = Int(a.ptr[0].first)
+    var nodes: [Node] = []
+    let kids = Int(a.ptr[0].count)
+    for k in [0] + Array(first..<(first + kids)) {
+        let f = a.ptr[k]
+        nodes.append(Node(move: Int(f.move), color: f.color, children: k == 0 ? Array(1...kids) : nil,
+            n: Int(f.n), w: Int(f.w), kn: k == 0 ? rootKn : nil))
+    }
+    return SearchResult(nodes: nodes, rootIndex: 0, ownership: ownership, playouts: done, ms: now() - t0)
 }
-
-// MARK: - estimateOwnership
-
-/// Estime l'ownership d'une position en relançant une recherche.
-/// Après deux passes, on remet passes à 0 pour que la recherche ne s'arrête pas aussitôt.
 public func estimateOwnership(_ board: Board, _ opts: SearchOptions) -> [Float] {
     var b = board
     b.passes = 0

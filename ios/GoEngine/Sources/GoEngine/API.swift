@@ -63,15 +63,18 @@ public struct AnswerRequest {
     public var level: Int?
     public var stones: Int?
     public var seed: UInt32?
+    public var cancel: CancelToken?
 
     public init(kind: String, moves: [Int], komi: Double? = nil,
-                level: Int? = nil, stones: Int? = nil, seed: UInt32? = nil) {
+                level: Int? = nil, stones: Int? = nil, seed: UInt32? = nil,
+                cancel: CancelToken? = nil) {
         self.kind = kind
         self.moves = moves
         self.komi = komi
         self.level = level
         self.stones = stones
         self.seed = seed
+        self.cancel = cancel
     }
 }
 
@@ -102,7 +105,8 @@ public func answer(_ req: AnswerRequest, quick: Bool = false) -> AnswerResult {
             playouts: quick ? 1500 : 4000,
             timeMs: quick ? 2000 : 4000,
             seed: req.seed ?? 12345,
-            history: history
+            history: history,
+            cancel: req.cancel
         ))
         return .analyse(ownership: ownership)
     }

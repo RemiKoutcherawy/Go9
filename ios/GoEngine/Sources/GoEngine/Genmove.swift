@@ -86,22 +86,28 @@ func urgentReply(_ board: Board, _ ownership: [Float]) -> Int {
 
     // Capturer les pierres adverses en atari
     for p in POINTS {
-        if board.c[p] != opp || settled(p) || countLibs(board, p, 2) != 1 { continue }
-        let lib = lastLib
+        if board.c[p] != opp || settled(p) { continue }
+        let libs = countLibs(board, p, 2)
+        if libs.count != 1 { continue }
+        let lib = libs.point
         if wouldBeLegal(board, lib, col) { return lib }
     }
     // Sauver nos propres pierres en atari
     for p in POINTS {
-        if board.c[p] != col || settled(p) || countLibs(board, p, 2) != 1 { continue }
-        let lib = lastLib
+        if board.c[p] != col || settled(p) { continue }
+        let libs = countLibs(board, p, 2)
+        if libs.count != 1 { continue }
+        let lib = libs.point
         if wouldBeLegal(board, lib, col) && !isSelfAtari(board, lib, col, &scratch) { return lib }
         // Ou capturer les pierres adverses qui mettent notre groupe en atari
         let g = groupOf(board, p)
         for s in g.stones {
             for d in DIRS {
                 let q = s + d
-                if board.c[q] != opp || countLibs(board, q, 2) != 1 { continue }
-                let cap = lastLib
+                if board.c[q] != opp { continue }
+                let near = countLibs(board, q, 2)
+                if near.count != 1 { continue }
+                let cap = near.point
                 if wouldBeLegal(board, cap, col) { return cap }
             }
         }
@@ -127,15 +133,17 @@ func safeUrgent(_ board: Board, _ history: Set<Int32>?) -> Int {
     }
 
     for p in POINTS {
-        if board.c[p] != opp || countLibs(board, p, 2) != 1 { continue }
-        let lib = lastLib
+        if board.c[p] != opp { continue }
+        let libs = countLibs(board, p, 2)
+        if libs.count != 1 { continue }
+        let lib = libs.point
         if seen.contains(lib) || !wouldBeLegal(board, lib, col) || isRepeat(lib) { continue }
         seen.insert(lib)
         let captured = groupOf(board, p).stones.count
         scratch.copyFrom(board)
         scratch.turn = col
         if !play(&scratch, lib) { continue }
-        if countLibs(scratch, lib, 2) >= 2 || captured >= 2 { return lib }
+        if countLibs(scratch, lib, 2).count >= 2 || captured >= 2 { return lib }
     }
     return 0
 }

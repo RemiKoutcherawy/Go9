@@ -1,5 +1,5 @@
 // Règles du Go : comptage de libertés, groupes, captures, pose de pierre, ko, suicide.
-// Port fidèle de engine.js — utilise l'état scratch global (mark, stack, stamp, lastLib, groupSize).
+// Port fidèle de engine.js, sans état global : appelable depuis plusieurs fils.
 
 // MARK: - Group
 
@@ -13,38 +13,37 @@ public struct Group {
 
 // MARK: - countLibs
 
-/// Compte les libertés du groupe contenant p, jusqu'à max.
-/// Effet de bord : met à jour les globales lastLib et groupSize (comme en JS).
-func countLibs(_ b: Board, _ p: Int, _ max: Int) -> Int {
+struct Liberties {
+    var count = 0
+    var point = 0
+    var size = 0
+}
+func countLibs(_ b: Board, _ p: Int, _ max: Int) -> Liberties {
     let col = b.c[p]
-    let s = nextStamp()
-    var sp = 0
-    var libs = 0
-    groupSize = 0
-    stack[sp] = Int16(p)
-    sp += 1
-    mark[p] = s
-    while sp > 0 {
-        sp -= 1
-        let q = Int(stack[sp])
-        groupSize += 1
+    var res = Liberties()
+    var seen = Bits(1) &<< Bits(p)
+    var todo = seen
+    while todo != 0 {
+        let q = low(todo)
+        todo &= todo &- 1
+        res.size += 1
         for i in 0..<4 {
-            let r = q + DIRS[i]
-            if mark[r] == s { continue }
+            let r = q + step(i)
+            let bit = Bits(1) &<< Bits(r)
+            if seen & bit != 0 { continue }
             let v = b.c[r]
             if v == EMPTY {
-                mark[r] = s
-                lastLib = r
-                libs += 1
-                if libs >= max { return libs }
+                seen |= bit
+                res.point = r
+                res.count += 1
+                if res.count >= max { return res }
             } else if v == col {
-                mark[r] = s
-                stack[sp] = Int16(r)
-                sp += 1
+                seen |= bit
+                todo |= bit
             }
         }
     }
-    return libs
+    return res
 }
 
 // MARK: - groupOf
@@ -52,28 +51,23 @@ func countLibs(_ b: Board, _ p: Int, _ max: Int) -> Int {
 /// Remplit stones et libs du groupe contenant p par parcours en profondeur.
 func groupOf(_ b: Board, _ p: Int) -> Group {
     let col = b.c[p]
-    let s = nextStamp()
     var stones: [Int] = []
     var libs: [Int] = []
-    var sp = 0
-    stack[sp] = Int16(p)
-    sp += 1
-    mark[p] = s
-    while sp > 0 {
-        sp -= 1
-        let q = Int(stack[sp])
+    var seen = Bits(1) &<< Bits(p)
+    var todo = [p]
+    while let q = todo.popLast() {
         stones.append(q)
         for i in 0..<4 {
-            let r = q + DIRS[i]
-            if mark[r] == s { continue }
+            let r = q + step(i)
+            let bit = Bits(1) &<< Bits(r)
+            if seen & bit != 0 { continue }
             let v = b.c[r]
             if v == EMPTY {
-                mark[r] = s
+                seen |= bit
                 libs.append(r)
             } else if v == col {
-                mark[r] = s
-                stack[sp] = Int16(r)
-                sp += 1
+                seen |= bit
+                todo.append(r)
             }
         }
     }
@@ -87,23 +81,20 @@ func groupOf(_ b: Board, _ p: Int) -> Group {
 func removeGroup(_ b: inout Board, _ p: Int) -> Int {
     let col = b.c[p]
     let z = Int(col) * SIZE
-    var sp = 0
     var n = 0
-    stack[sp] = Int16(p)
-    sp += 1
+    var todo = Bits(1) &<< Bits(p)
     b.c[p] = EMPTY
     b.hash ^= ZOB[z + p]
-    while sp > 0 {
-        sp -= 1
-        let q = Int(stack[sp])
+    while todo != 0 {
+        let q = low(todo)
+        todo &= todo &- 1
         n += 1
         for i in 0..<4 {
-            let r = q + DIRS[i]
+            let r = q + step(i)
             if b.c[r] == col {
                 b.c[r] = EMPTY
                 b.hash ^= ZOB[z + r]
-                stack[sp] = Int16(r)
-                sp += 1
+                todo |= Bits(1) &<< Bits(r)
             }
         }
     }
@@ -133,19 +124,20 @@ public func play(_ b: inout Board, _ p: Int) -> Bool {
     var capPt = 0
     for i in 0..<4 {
         let q = p + DIRS[i]
-        if b.c[q] == opp && countLibs(b, q, 1) == 0 {
+        if b.c[q] == opp && countLibs(b, q, 1).count == 0 {
             captured += removeGroup(&b, q)
             capPt = q
         }
     }
-    if captured == 0 && countLibs(b, p, 1) == 0 {
+    if captured == 0 && countLibs(b, p, 1).count == 0 {
         b.c[p] = EMPTY
         return false
     }
     b.hash ^= ZOB[Int(col) * SIZE + p]
     b.ko = 0
-    if captured == 1 && countLibs(b, p, 2) == 1 && groupSize == 1 {
-        b.ko = capPt
+    if captured == 1 {
+        let l = countLibs(b, p, 2)
+        if l.count == 1 && l.size == 1 { b.ko = capPt }
     }
     b.caps[Int(col)] += captured
     b.turn = opp
@@ -166,7 +158,7 @@ public func wouldBeLegal(_ b: Board, _ p: Int, _ col: UInt8) -> Bool {
         let v = b.c[q]
         if v == EMPTY { return true }
         if v == EDGE { continue }
-        let l = countLibs(b, q, 2)
+        let l = countLibs(b, q, 2).count
         if v == col ? l >= 2 : l == 1 { return true }
     }
     return false
@@ -202,5 +194,6 @@ func isSelfAtari(_ b: Board, _ p: Int, _ col: UInt8, _ scratch: inout Board) -> 
     scratch.copyFrom(b)
     scratch.turn = col
     if !play(&scratch, p) { return true }
-    return countLibs(scratch, p, 2) == 1 && groupSize >= 2
+    let l = countLibs(scratch, p, 2)
+    return l.count == 1 && l.size >= 2
 }
