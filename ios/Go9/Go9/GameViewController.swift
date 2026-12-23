@@ -1,5 +1,5 @@
 import UIKit
-import GoEngine
+@preconcurrency import GoEngine
 
 // MARK: - GameViewController
 

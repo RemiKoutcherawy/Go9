@@ -1,5 +1,5 @@
 import Foundation
-import GoEngine
+@preconcurrency import GoEngine
 
 // MARK: - GameState
 
