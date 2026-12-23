@@ -142,8 +142,6 @@ final class GameViewController: UIViewController {
 
             goban.topAnchor.constraint(equalTo: scoreLabel.bottomAnchor, constant: 8),
             goban.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            goban.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, constant: -24),
-            goban.widthAnchor.constraint(lessThanOrEqualToConstant: 560),
             goban.heightAnchor.constraint(equalTo: goban.widthAnchor),
 
             statusLabel.topAnchor.constraint(equalTo: goban.bottomAnchor, constant: 8),
@@ -157,8 +155,16 @@ final class GameViewController: UIViewController {
             buttonStack.heightAnchor.constraint(equalToConstant: 44),
         ])
 
-        // Le goban doit rester carré et centré verticalement dans l'espace restant.
-        goban.setContentHuggingPriority(.defaultHigh, for: .vertical)
+        // Largeur du goban : prend l'espace disponible (largeur - 24), plafonné à 560.
+        // La contrainte equalTo est en priorité haute (750), la plafond en requise (1000).
+        let gobanWidth = goban.widthAnchor.constraint(equalTo: view.widthAnchor, constant: -24)
+        gobanWidth.priority = .defaultHigh
+        let gobanMaxWidth = goban.widthAnchor.constraint(lessThanOrEqualToConstant: 560)
+        gobanMaxWidth.priority = .required
+        // Le goban ne doit pas dépasser la hauteur disponible au-dessus des boutons.
+        let gobanMaxHeight = goban.heightAnchor.constraint(lessThanOrEqualTo: buttonStack.topAnchor, constant: -80)
+        gobanMaxHeight.priority = .required
+        NSLayoutConstraint.activate([gobanWidth, gobanMaxWidth, gobanMaxHeight])
     }
 
     private func configureButton(_ button: UIButton, title: String, main: Bool, action: Selector) {

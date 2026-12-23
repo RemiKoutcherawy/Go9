@@ -39,17 +39,17 @@ final class EngineClient {
     func genmove(moves: [Int], komi: Double, level: Int, stones: Int,
                  completion: @escaping (GenmoveResult) -> Void) {
         nextId += 1
-        let request = AnswerRequest(
+        let requestBox = SendableBox(AnswerRequest(
             kind: "genmove",
             moves: moves,
             komi: komi,
             level: level,
             stones: stones,
             seed: makeSeed()
-        )
+        ))
         let completionBox = SendableBox(completion)
         queue.async {
-            let result = answer(request, quick: false)
+            let result = answer(requestBox.value, quick: false)
             let resultBox = SendableBox(result)
             DispatchQueue.main.async {
                 guard case .move(let genmoveResult) = resultBox.value else { return }
@@ -62,16 +62,16 @@ final class EngineClient {
     func analyse(moves: [Int], komi: Double, stones: Int,
                  completion: @escaping ([Float]) -> Void) {
         nextId += 1
-        let request = AnswerRequest(
+        let requestBox = SendableBox(AnswerRequest(
             kind: "analyse",
             moves: moves,
             komi: komi,
             stones: stones,
             seed: makeSeed()
-        )
+        ))
         let completionBox = SendableBox(completion)
         queue.async {
-            let result = answer(request, quick: false)
+            let result = answer(requestBox.value, quick: false)
             let resultBox = SendableBox(result)
             DispatchQueue.main.async {
                 guard case .analyse(let ownership) = resultBox.value else { return }
@@ -84,16 +84,16 @@ final class EngineClient {
     func hint(moves: [Int], komi: Double, stones: Int,
               completion: @escaping (GenmoveResult) -> Void) {
         nextId += 1
-        let request = AnswerRequest(
+        let requestBox = SendableBox(AnswerRequest(
             kind: "hint",
             moves: moves,
             komi: komi,
             stones: stones,
             seed: makeSeed()
-        )
+        ))
         let completionBox = SendableBox(completion)
         queue.async {
-            let result = answer(request, quick: false)
+            let result = answer(requestBox.value, quick: false)
             let resultBox = SendableBox(result)
             DispatchQueue.main.async {
                 guard case .move(let genmoveResult) = resultBox.value else { return }

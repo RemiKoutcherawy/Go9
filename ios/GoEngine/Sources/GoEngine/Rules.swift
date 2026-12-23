@@ -114,6 +114,7 @@ func removeGroup(_ b: inout Board, _ p: Int) -> Int {
 
 /// Joue un coup. Retourne true si le coup est légal et a été joué.
 /// Gère : passe, ko simple, capture, suicide interdit.
+@discardableResult
 public func play(_ b: inout Board, _ p: Int) -> Bool {
     let col = b.turn
     let opp: UInt8 = 3 - col
