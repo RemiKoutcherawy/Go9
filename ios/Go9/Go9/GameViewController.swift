@@ -331,8 +331,8 @@ final class GameViewController: UIViewController {
                     self.finish(winner: self.S.human, byResign: true)
                     return
                 }
-                let b = buildBoard()
-                let m = (result.move != 0 && engine.sync { wouldBeLegal(b, result.move, b.turn) }) ? result.move : PASS
+                let b = self.buildBoard()
+                let m = (result.move != 0 && self.engine.sync { wouldBeLegal(b, result.move, b.turn) }) ? result.move : PASS
                 self.S.moves.append(m)
                 self.save()
                 self.afterMove()
@@ -374,11 +374,11 @@ final class GameViewController: UIViewController {
             guard let self = self else { return }
             self.thinking = false
             if self.S.over { self.render(); return }
-            let b = buildBoard()
+            let b = self.buildBoard()
             if b.passes < 2 { self.afterMove(); return }
 
             let own = ownership.map { Double($0) }
-            let (dead, score) = engine.sync { () -> (Set<Int>, TerritoryResult) in
+            let (dead, score) = self.engine.sync { () -> (Set<Int>, TerritoryResult) in
                 let dead = deadStones(b, own)
                 let score = territoryScore(b, dead, self.S.komi, own)
                 return (dead, score)
@@ -403,7 +403,7 @@ final class GameViewController: UIViewController {
             guard let self = self else { return }
             self.S.scoring = nil
             self.S.marks = nil
-            let b = buildBoard()
+            let b = self.buildBoard()
             if b.turn != self.S.human { self.S.moves.append(PASS) }
             self.S.resume = self.S.moves.count
             self.save()
@@ -491,7 +491,7 @@ final class GameViewController: UIViewController {
             guard self.S.moves.count == at, !self.S.over else { self.render(); return }
             self.S.hint = result.move
             self.render()
-            let advice = adviceText(for: result.reason)
+            let advice = self.adviceText(for: result.reason)
             let chances = result.chance.map { " Vos chances : \(Int(($0 * 100).rounded())) %." } ?? ""
             if self.S.hint != 0 {
                 self.statusLine("Conseil : \(advice).\(chances)")
@@ -553,9 +553,9 @@ final class GameViewController: UIViewController {
             guard let self = self else { return }
             // Annulation si une analyse plus récente a été lancée ou si l'état a changé
             guard seq == self.markSeq, self.S.moves.count == at else { return }
-            let b = buildBoard()
+            let b = self.buildBoard()
             let own = ownership.map { Double($0) }
-            let (dead, score) = engine.sync { () -> (Set<Int>, TerritoryResult) in
+            let (dead, score) = self.engine.sync { () -> (Set<Int>, TerritoryResult) in
                 let dead = deadStones(b, own)
                 let score = territoryScore(b, dead, self.S.komi, own)
                 return (dead, score)
