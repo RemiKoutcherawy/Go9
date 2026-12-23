@@ -1,0 +1,84 @@
+import Foundation
+import GoEngine
+
+// MARK: - EngineClient
+
+/// Client asynchrone du moteur GoEngine.
+/// Équivalent du Web Worker dans web/app.js : les calculs tournent sur une
+/// DispatchQueue dédiée (sérialisée, car le moteur n'est pas thread-safe,
+/// comme le JS mono-threadé). Les réponses sont livrées sur la main queue.
+///
+/// Requêtes : id + kind ("analyse", "hint", "genmove"), miroir de ask() dans app.js.
+/// Annulation : si l'état du jeu change (undo pendant la réflexion), le résultat
+/// est ignoré côté appelant via la comparaison d'id.
+final class EngineClient {
+    private let queue = DispatchQueue(label: "RK.Go9.Engine", qos: .userInitiated)
+    private var nextId: Int = 0
+
+    /// Graine RNG : miroir de `(Date.now() & 0xffffff) | 1` dans app.js.
+    private func makeSeed() -> UInt32 {
+        let ms = Int64(Date().timeIntervalSince1970 * 1000)
+        return UInt32(ms & 0xffffff) | 1
+    }
+
+    /// Requête de coup du moteur (genmove).
+    func genmove(moves: [Int], komi: Double, level: Int, stones: Int,
+                 completion: @escaping (GenmoveResult) -> Void) {
+        nextId += 1
+        let request = AnswerRequest(
+            kind: "genmove",
+            moves: moves,
+            komi: komi,
+            level: level,
+            stones: stones,
+            seed: makeSeed()
+        )
+        queue.async {
+            let result = answer(request, quick: false)
+            DispatchQueue.main.async {
+                guard case .move(let genmoveResult) = result else { return }
+                completion(genmoveResult)
+            }
+        }
+    }
+
+    /// Requête d'analyse (ownership pour l'affichage du score / pierres mortes).
+    func analyse(moves: [Int], komi: Double, stones: Int,
+                 completion: @escaping ([Float]) -> Void) {
+        nextId += 1
+        let request = AnswerRequest(
+            kind: "analyse",
+            moves: moves,
+            komi: komi,
+            stones: stones,
+            seed: makeSeed()
+        )
+        queue.async {
+            let result = answer(request, quick: false)
+            DispatchQueue.main.async {
+                guard case .analyse(let ownership) = result else { return }
+                completion(ownership)
+            }
+        }
+    }
+
+    /// Requête de conseil (hint) : coup suggéré avec raison et chances.
+    func hint(moves: [Int], komi: Double, stones: Int,
+              completion: @escaping (GenmoveResult) -> Void) {
+        nextId += 1
+        let request = AnswerRequest(
+            kind: "hint",
+            moves: moves,
+            komi: komi,
+            stones: stones,
+            seed: makeSeed()
+        )
+        queue.async {
+            let result = answer(request, quick: false)
+            DispatchQueue.main.async {
+                guard case .move(let genmoveResult) = result else { return }
+                completion(genmoveResult)
+            }
+        }
+    }
+}
