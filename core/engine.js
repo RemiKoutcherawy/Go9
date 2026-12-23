@@ -330,8 +330,10 @@ const STRENGTHS = [
 ];
 const MOVE_TIME = 5000;
 const strengthOf = i => STRENGTHS[Math.max(0, Math.min(STRENGTHS.length - 1, i | 0))];
-// Niveaux 0 à 7 : handicap de 9 à 2 pierres ; 8 : sans komi ; ensuite une force de plus par niveau.
-const LEVEL_FLOOR = 0, LEVEL_START = 4, LEVEL_CEIL = 8 + STRENGTHS.length;
+// Forces proposées au joueur, indépendantes de son kyu ; strength est un indice dans STRENGTHS.
+const FORCES = [{ label: "Facile", strength: 1 }, { label: "Moyen", strength: 3 }, { label: "Fort", strength: 7 }], FORCE_START = 1;
+// Niveaux 0 à 9, de 12 à 3 kyu : le joueur a Noir jusqu'à 8 kyu, Blanc ensuite. Noir reçoit de 4 à 0 pierres, puis de 0 à 4.
+const LEVEL_FLOOR = 0, LEVEL_START = 0, LEVEL_CEIL = 9;
 function placeHandicap(b, n) {
   const pts = HANDICAP[n] || [];
   for (const [x, y] of pts) {
@@ -342,12 +344,12 @@ function placeHandicap(b, n) {
   if (pts.length) b.turn = WHITE;
   return b;
 }
+// Une pierre de handicap : Noir joue le premier coup, sans komi. Le komi de 6,5 ne vaut qu'à égalité.
 function levelSetup(level) {
-  const lv = Math.max(LEVEL_FLOOR, Math.min(LEVEL_CEIL, level | 0));
-  const label = `Niveau ${lv + 1}`;
-  if (lv <= 7) return { level: lv, stones: 9 - lv, komi: 0.5, strength: 0, label: `${label} · ${9 - lv} pierres` };
-  if (lv === 8) return { level: lv, stones: 0, komi: 0.5, strength: 0, label: `${label} · sans komi` };
-  return { level: lv, stones: 0, komi: 6.5, strength: lv - 9, label };
+  const lv = Math.max(LEVEL_FLOOR, Math.min(LEVEL_CEIL, level | 0)), kyu = 12 - lv;
+  const human = lv <= 4 ? BLACK : WHITE, stones = lv <= 4 ? 4 - lv : lv - 5;
+  const handicap = stones ? ` · ${stones} pierre${stones > 1 ? "s" : ""} de handicap` : "";
+  return { level: lv, kyu, human, stones, komi: stones ? 0.5 : 6.5, label: `${kyu} kyu · vous jouez ${human === BLACK ? "Noir" : "Blanc"}${handicap}` };
 }
 // Après une passe adverse : prendre ou sauver ce qui est en atari, sauf les pierres au sort déjà réglé (les prendre coûterait un point).
 function urgentReply(board, ownership) {
@@ -735,4 +737,4 @@ function answer({ kind, moves, komi, level, stones, seed }, quick = false) {
   if (kind === "hint") return genmove(b, { ...base, playouts: quick ? 4000 : 20000, timeMs: quick ? 2500 : 4000, resign: false });
   return genmove(b, { ...base, level, timeMs: quick ? 700 : MOVE_TIME });
 }
-export { tactical, analyze, suggest, SIZE, PASS, BLACK, WHITE, POINTS, pt, px, py, Board, play, wouldBeLegal, isEyeish, search, estimateOwnership, genmove, STRENGTHS, deadStones, territoryScore, bensonAlive, makeRng, placeHandicap, levelSetup, replay, answer, LEVEL_FLOOR, LEVEL_START, LEVEL_CEIL, setClock };
+export { tactical, analyze, suggest, SIZE, PASS, BLACK, WHITE, POINTS, pt, px, py, Board, play, wouldBeLegal, isEyeish, search, estimateOwnership, genmove, STRENGTHS, FORCES, FORCE_START, deadStones, territoryScore, bensonAlive, makeRng, placeHandicap, levelSetup, replay, answer, LEVEL_FLOOR, LEVEL_START, LEVEL_CEIL, setClock };

@@ -20,20 +20,27 @@ final class Block4Tests: XCTestCase {
     /// Transcrit la partie levelSetup de : Deno.test("handicap et échelle de niveau")
     /// (la partie placeHandicap est dans Block1Tests.testPlaceHandicap)
     func testLevelSetup() {
-        XCTAssertEqual(levelSetup(LEVEL_START).stones, 5)
-        XCTAssertEqual(levelSetup(LEVEL_FLOOR).stones, 9)
-        XCTAssertEqual(levelSetup(LEVEL_START - 1).stones, 6)
-        XCTAssertEqual(levelSetup(0).label, "Niveau 1 · 9 pierres")
-
-        let lv9 = levelSetup(9)
-        XCTAssertEqual(lv9.level, 9)
-        XCTAssertEqual(lv9.stones, 0)
-        XCTAssertEqual(lv9.komi, 6.5)
-        XCTAssertEqual(lv9.strength, 0)
-        XCTAssertEqual(lv9.label, "Niveau 10")
-
-        XCTAssertEqual(levelSetup(LEVEL_CEIL).strength, STRENGTHS.count - 1)
-        XCTAssertEqual(levelSetup(99).level, LEVEL_CEIL, "les anciens niveaux sont ramenés au maximum")
+        let path: [(kyu: Int, human: UInt8, stones: Int)] = [
+            (12, BLACK, 4), (11, BLACK, 3), (10, BLACK, 2), (9, BLACK, 1), (8, BLACK, 0),
+            (7, WHITE, 0), (6, WHITE, 1), (5, WHITE, 2), (4, WHITE, 3), (3, WHITE, 4)
+        ]
+        XCTAssertEqual(LEVEL_CEIL - LEVEL_FLOOR + 1, path.count)
+        for (i, e) in path.enumerated() {
+            let s = levelSetup(i)
+            XCTAssertEqual(s.level, i)
+            XCTAssertEqual(s.kyu, e.kyu)
+            XCTAssertEqual(s.human, e.human)
+            XCTAssertEqual(s.stones, e.stones)
+            XCTAssertEqual(s.komi, e.stones > 0 ? 0.5 : 6.5)
+            XCTAssertEqual(replay([], e.stones).0.turn, e.stones >= 2 ? WHITE : BLACK)
+        }
+        XCTAssertEqual(levelSetup(LEVEL_START).kyu, 12)
+        XCTAssertEqual(levelSetup(0).label, "12 kyu · vous jouez Noir · 4 pierres de handicap")
+        XCTAssertEqual(levelSetup(5).label, "7 kyu · vous jouez Blanc")
+        XCTAssertEqual(levelSetup(6).label, "6 kyu · vous jouez Blanc · 1 pierre de handicap")
+        XCTAssertEqual(levelSetup(99).level, LEVEL_CEIL)
+        XCTAssertEqual(levelSetup(-1).level, LEVEL_FLOOR)
+        for f in FORCES { XCTAssertTrue(STRENGTHS.indices.contains(f.strength), f.label) }
 
         // Les forces sont strictement croissantes en playouts
         for i in 1..<STRENGTHS.count {

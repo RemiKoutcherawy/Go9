@@ -16,6 +16,7 @@ import * as G from "../core/engine.js";
     oScore: byId("oScore"),
     oDead: byId("oDead"),
     oLevel: byId("oLevel"),
+    oForce: byId("oForce"),
     oScoreLine: byId("oScoreLine"),
     oStats: byId("oStats"),
     oClose: byId("oClose"),
@@ -25,20 +26,26 @@ import * as G from "../core/engine.js";
     sAccept: byId("sAccept"),
     sDispute: byId("sDispute")
   };
-  const M = 40, STEP = 55, KEY = "go9.v2";
+  const M = 40, STEP = 55, KEY = "go9.v3", OLD_KEY = "go9.v2";
   const svg = ui.board;
   const pending = new Map();
   let S, prefs, worker = null, reqId = 0, thinking = false, kbd = false;
   const setupOf = (level = prefs.level) => G.levelSetup(level);
   const loadPrefs = () => {
-    try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; }
+    try {
+      const saved = JSON.parse(localStorage.getItem(KEY));
+      if (saved) return saved;
+      // Ancienne échelle à 17 niveaux : seuls les réglages et le bilan sont repris, le parcours commence à 12 kyu.
+      const old = JSON.parse(localStorage.getItem(OLD_KEY)) || {};
+      return { showScore: old.showScore, showDead: old.showDead, stats: Array.isArray(old.stats) ? old.stats.map(({ won, tie }) => ({ won, tie })) : [] };
+    } catch { return {}; }
   };
   const save = () => {
-    try { localStorage.setItem(KEY, JSON.stringify({ level: prefs.level, game: { ...S, marks: null, scoring: null }, showScore: !!prefs.showScore, showDead: !!prefs.showDead, stats: prefs.stats || [] })); } catch { /* stockage indisponible : la partie continue sans sauvegarde */ }
+    try { localStorage.setItem(KEY, JSON.stringify({ level: prefs.level, force: prefs.force, game: { ...S, marks: null, scoring: null }, showScore: !!prefs.showScore, showDead: !!prefs.showDead, stats: prefs.stats || [] })); } catch { /* stockage indisponible : la partie continue sans sauvegarde */ }
   };
   const fresh = () => {
     const setup = setupOf();
-    return { moves: [], human: 1, komi: setup.komi, stones: setup.stones, strength: setup.strength, over: false, result: "", hint: 0, cursor: G.pt(4, 4), scoring: null, marks: null, resume: 0 };
+    return { moves: [], human: setup.human, komi: setup.komi, stones: setup.stones, strength: G.FORCES[prefs.force].strength, over: false, result: "", hint: 0, cursor: G.pt(4, 4), scoring: null, marks: null, resume: 0 };
   };
   const build = () => G.replay(S.moves, S.stones || 0);
   const mover = i => {
@@ -229,9 +236,10 @@ import * as G from "../core/engine.js";
     const before = prefs.level;
     S.over = true;
     S.result = tie ? "0" : `${winner === 1 ? "B" : "W"}+${byResign ? "R" : ""}`;
-    prefs.stats = [...(prefs.stats || []), { won, tie, level: before }];
-    if (!tie) prefs.level = Math.max(G.LEVEL_FLOOR, Math.min(G.LEVEL_CEIL, prefs.level + (won ? 2 : -1)));
+    prefs.stats = [...(prefs.stats || []), { won, tie, kyu: setupOf(before).kyu, strength: S.strength }];
+    if (!tie) prefs.level = Math.max(G.LEVEL_FLOOR, Math.min(G.LEVEL_CEIL, prefs.level + (won ? 1 : -1)));
     S.resultLine = resultSentence(winner, byResign);
+    if (won && before === G.LEVEL_CEIL) S.resultLine += " Félicitations, vous avez terminé le parcours !";
     save();
     render();
     statusLine(S.resultLine);
@@ -247,6 +255,12 @@ import * as G from "../core/engine.js";
   ui.oClose.onclick = () => ui.dOpts.close();
   ui.oScore.onchange = e => { prefs.showScore = e.target.checked; save(); fillOptions(); launch(refreshMarks); };
   ui.oDead.onchange = e => { prefs.showDead = e.target.checked; save(); launch(refreshMarks); };
+  // Une force choisie en cours de partie attend la partie suivante, sauf si le joueur n'a encore rien joué.
+  ui.oForce.onchange = e => {
+    prefs.force = Number(e.target.value);
+    if (!S.over && !thinking && !S.moves.some((_, i) => mover(i) === S.human)) S.strength = G.FORCES[prefs.force].strength;
+    save();
+  };
   // Raisons de la couche de connaissances, formulées comme un conseil.
   const ADVICE = { capture: "capturer", ladder: "prendre en échelle", save: "sauver la chaîne menacée", connect: "relier vos groupes", cut: "couper les groupes adverses", eye: "faire un œil", kill: "détruire l'œil adverse", run: "renforcer le groupe faible", center: "prendre le centre", approach: "s'installer près du centre" };
   const suggestMove = async () => {
@@ -289,6 +303,7 @@ import * as G from "../core/engine.js";
     ui.oScore.checked = !!prefs.showScore;
     ui.oDead.checked = !!prefs.showDead;
     ui.oLevel.textContent = setupOf().label;
+    ui.oForce.value = String(prefs.force);
     const st = prefs.stats || [];
     const wins = st.filter(g => g.won).length;
     const ties = st.filter(g => g.tie).length;
@@ -346,16 +361,17 @@ import * as G from "../core/engine.js";
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); if (!S.over) ui.bUndo.click(); }
   });
   const start = () => {
+    ui.oForce.innerHTML = G.FORCES.map((f, i) => `<option value="${i}">${f.label}</option>`).join("");
     prefs = loadPrefs();
     prefs.level = Number.isInteger(prefs.level) ? Math.max(G.LEVEL_FLOOR, Math.min(G.LEVEL_CEIL, prefs.level)) : G.LEVEL_START;
+    prefs.force = G.FORCES[prefs.force] ? prefs.force : G.FORCE_START;
     prefs.stats = Array.isArray(prefs.stats) ? prefs.stats : [];
     prefs.showScore = !!prefs.showScore;
     prefs.showDead = !!prefs.showDead;
     const g = prefs.game;
     delete prefs.game;
     if (g && Array.isArray(g.moves) && !g.over) {
-      const setup = setupOf(Number.isInteger(g.levelAtStart) ? g.levelAtStart : prefs.level);
-      S = { ...fresh(), ...g, stones: g.stones ?? setup.stones, komi: g.komi ?? setup.komi, strength: g.strength ?? setup.strength, scoring: null, marks: null, hint: 0, over: false, levelAtStart: g.levelAtStart ?? prefs.level };
+      S = { ...fresh(), ...g, scoring: null, marks: null, hint: 0, over: false, levelAtStart: g.levelAtStart ?? prefs.level };
       afterMove();
     } else if (g && g.over) {
       S = { ...fresh(), ...g, scoring: null, marks: null, over: true, levelAtStart: g.levelAtStart ?? prefs.level };

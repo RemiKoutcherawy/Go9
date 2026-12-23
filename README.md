@@ -13,7 +13,7 @@ Le projet utilise [Deno](https://deno.com) (`brew install deno` sur Mac). La pag
 deno task serve
 ```
 
-Puis ouvrez http://localhost:8080.
+Puis ouvrez http://localhost:8080/web/.
 
 ## Tests
 
@@ -61,7 +61,8 @@ Un seul `engine.js`, module ES, sert au navigateur, au worker et aux tests.
 - Aux niveaux faibles, une capture sûre est jouée sauf si la recherche la juge nettement moins bonne ; ensuite, la recherche décide seule
 - L'ordinateur abandonne seulement si la recherche et le score estimé donnent tous deux la partie perdue, après 30 coups joués
 - Les simulations comptent à la japonaise, par rapport à la position de départ de la recherche : territoire plus prisonniers, de sorte que combler son propre territoire ne rapporte rien, comme au décompte final
-- 17 niveaux, +2 après une victoire et -1 après une défaite : 1 à 8 avec handicap (9 à 2 pierres), 9 sans komi, puis 10 à 17 de 300 à 50 000 simulations par coup, 5 secondes au plus ; les plus faibles jouent avec une part de hasard. Les réglages sont dans `STRENGTHS` (`core/engine.js`)
+- Parcours de 12 à 3 kyu, un kyu de plus par victoire, un de moins par défaite. Noir reçoit un handicap de 4, 3, 2, 1 puis 0 pierres ; le joueur a Noir de 12 à 8 kyu, puis Blanc de 7 à 3 kyu avec 0, 1, 2, 3 puis 4 pierres pour l'ordinateur. Une pierre signifie que Noir commence sans komi ; le komi est de 6,5 à égalité et de 0,5 avec handicap (`levelSetup` dans `core/engine.js`)
+- Force de l'ordinateur au choix dans les Options, indépendante du kyu : Facile (500 simulations par coup et une part de hasard), Moyen (1 500), Fort (50 000, 5 secondes au plus). Les réglages sont dans `FORCES` et `STRENGTHS`
 
 ## Couche de connaissances
 
