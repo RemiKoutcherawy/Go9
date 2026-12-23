@@ -114,7 +114,7 @@ func removeGroup(_ b: inout Board, _ p: Int) -> Int {
 
 /// Joue un coup. Retourne true si le coup est légal et a été joué.
 /// Gère : passe, ko simple, capture, suicide interdit.
-func play(_ b: inout Board, _ p: Int) -> Bool {
+public func play(_ b: inout Board, _ p: Int) -> Bool {
     let col = b.turn
     let opp: UInt8 = 3 - col
     if p == PASS {
@@ -158,7 +158,7 @@ func play(_ b: inout Board, _ p: Int) -> Bool {
 // MARK: - wouldBeLegal
 
 /// Test rapide de légalité sans modifier le plateau.
-func wouldBeLegal(_ b: Board, _ p: Int, _ col: UInt8) -> Bool {
+public func wouldBeLegal(_ b: Board, _ p: Int, _ col: UInt8) -> Bool {
     if b.c[p] != EMPTY || p == b.ko { return false }
     for i in 0..<4 {
         let q = p + DIRS[i]
