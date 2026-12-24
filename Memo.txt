@@ -1,8 +1,0 @@
-Connais-tu IGOWIN ? Ce programme n'est plus disponible sur IOS. Je voudrais le refaire (un clone). Exactement la même ergonomie, la même interface. Le moteur peut être différent.
-Contexte : j'ai un compte développeur Apple, et déjà publié des apps (en objective C) il y a longtemps. Je ne veux pas utiliser Python.
-Objectif : Un projet XCode de base en Swift + UIKit pur (sans Storyboard, en code pur, pour un projet ultra-léger).
-Contexte : Je suis sur MacBook Air Puce Apple M2 16Go.
-Aide moi avec XCode pas à pas.
----/---
-Ça marche, comment rendre l'ordinateur plus fort ?
-

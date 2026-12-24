@@ -2,9 +2,6 @@
 .DS_Store
 Memo.txt
 
-# WebStorm / IntelliJ
-.idea/
-
 # Xcode : réglages personnels et fichiers compilés
 xcuserdata/
 *.xcuserstate
@@ -17,8 +14,4 @@ build/
 
 # Swift Package Manager
 .build/
-/AppStore/fiche.md
-/Go9 2026-12-20 18-57-17/Packaging.log
-/Go9 2026-12-20 18-57-17/ExportOptions.plist
-/Go9 2026-12-20 18-57-17/DistributionSummary.plist
-
+.swiftpm/
