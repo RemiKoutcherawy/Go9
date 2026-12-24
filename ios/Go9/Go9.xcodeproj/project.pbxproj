@@ -23,6 +23,9 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		A5AB740930DD1A2400288A22 /* CONFIDENTIALITE.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = CONFIDENTIALITE.md; sourceTree = "<group>"; };
+		A5AB740A30DD1A2400288A22 /* Memo.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = Memo.txt; sourceTree = "<group>"; };
+		A5AB740B30DD1A2400288A22 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		BB0000000000000000000001 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		BB0000000000000000000002 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		BB0000000000000000000003 /* GameViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameViewController.swift; sourceTree = "<group>"; };
@@ -55,6 +58,9 @@
 		EE0000000000000000000001 = {
 			isa = PBXGroup;
 			children = (
+				A5AB740930DD1A2400288A22 /* CONFIDENTIALITE.md */,
+				A5AB740A30DD1A2400288A22 /* Memo.txt */,
+				A5AB740B30DD1A2400288A22 /* README.md */,
 				EE0000000000000000000002 /* Go9 */,
 				EE0000000000000000000003 /* Products */,
 			);
