@@ -1,4 +1,8 @@
 # Go9
+
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=RemiKoutcherawy_Go9&metric=alert_status)](https://sonarcloud.io/project/overview?id=RemiKoutcherawy_Go9)
+
 Jeu de Go 9×9 contre l'ordinateur, pour iPhone et iPad (iOS 18 ou plus récent).
 Écrit en Swift et UIKit, interface en code, sans dépendance externe.
 Interface en français et en anglais.
