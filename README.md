@@ -14,7 +14,9 @@ Une question ou un problème ? Écrivez à remi.koutcherawy@gmail.com
 ou ouvrez un [ticket sur GitHub](https://github.com/RemiKoutcherawy/Go9/issues).
 
 Go9 ne collecte aucune donnée : voir la [politique de confidentialité](CONFIDENTIALITE.md)
-et la [page d'assistance](AppStore/assistance.html).
+et la [page d'assistance](AppStore/assistance.md).
+
+Vidéos : [début de partie](https://cdn.jsdelivr.net/gh/RemiKoutcherawy/Go9@main/AppStore/Debut.mp4) et [fin de partie](https://cdn.jsdelivr.net/gh/RemiKoutcherawy/Go9@main/AppStore/Fin.mp4).
 
 ## Fonctions
 
@@ -61,7 +63,7 @@ Tests du moteur : `cd GoEngine && swift test -c release`.
 | `Go9/Go9/Localization.swift` | Textes de l'interface en français et en anglais |
 | `Go9/Go9/Persistence.swift` | Sauvegarde locale (UserDefaults) |
 | `GoEngine/` | Moteur en Swift pur (package SPM) : règles, score, recherche Monte-Carlo sur bitboards, et ses tests — voir `GoEngine/README.md` |
-| `AppStore/` | Page d'assistance et vidéos de présentation |
+| `AppStore/` | Assistance, confidentialité et vidéos de présentation |
 
 Le moteur ne dépend pas de l'interface. L'app n'embarque aucun réseau de neurones :
 toute la force de jeu vient de la recherche Monte-Carlo, exécutée sur l'appareil.
