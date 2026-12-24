@@ -4,7 +4,7 @@ Jeu de Go 9×9 contre l'ordinateur, pour iPhone et iPad.
 
 ## Assistance
 
-Une question ou un problème ? Écrivez à **remi.koutcherawy@gmail.com**.
+Une question ou un problème ? Ouvrez une Pull request.
 
 ## Vidéos
 
