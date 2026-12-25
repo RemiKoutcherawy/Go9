@@ -3,20 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14232a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
 <title>Go 9×9</title>
 <style>
 :root{color-scheme:dark;--bg:#14232a;--ink:#f1ece2;--mute:#b7c2c0;--line:#2e4952;--red:#e4572e;--focus:#ffd2c4;--bg2:#1c3139}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif;display:flex;flex-direction:column;min-height:100%;min-height:100dvh}
-header{padding:10px 16px 0;display:flex;align-items:center;justify-content:center;position:relative}
+header{min-height:52px;padding:10px 16px 0;display:flex;align-items:center;justify-content:center;position:relative}
 h1{font:700 22px/1.1 Georgia,serif;margin:0}
 #bGear{position:absolute;right:12px;top:6px;min-width:44px;width:44px;padding:0;font-size:22px;line-height:1}
 #level{margin:6px 16px 0;text-align:center;color:var(--mute);font-size:15px}
 #score{margin:2px 16px 0;min-height:1.2em;text-align:center;color:var(--mute);font-size:15px}
 #score[hidden]{display:none}
 main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 12px 12px;gap:8px;min-height:0}
-#wrap{width:min(100%,calc(100dvh - 168px));max-width:560px}
+#wrap{width:min(100%,calc(100dvh - 188px));max-width:560px}
 #board{display:block;width:100%;height:auto;aspect-ratio:1;touch-action:manipulation;border-radius:6px;outline:none;cursor:pointer}
 #board:focus-visible{outline:3px solid var(--focus);outline-offset:4px}
 #status{margin:0;min-height:1.4em;text-align:center;font-size:16px;padding:0 8px}
@@ -47,37 +51,38 @@ dialog thead td{color:var(--mute)}
 <body>
 <header>
 <h1>Go 9×9</h1>
-<button id="bGear" type="button" aria-label="Options" title="Options">⚙</button>
+<button id="bGear" type="button" data-label="options" aria-label="Options" title="Options">⚙</button>
 </header>
 <p id="level"></p>
 <div id="score" hidden></div>
 <main>
-<div id="wrap"><svg id="board" viewBox="0 0 520 520" tabindex="0" role="grid" aria-label="Goban 9×9. Flèches pour déplacer le curseur, Entrée pour jouer."></svg></div>
+<div id="wrap"><svg id="board" viewBox="0 0 520 520" tabindex="0" role="grid" data-label="board" aria-label="Goban 9×9. Flèches pour déplacer le curseur, Entrée pour jouer."></svg></div>
 <p id="status" aria-live="polite">À vous de jouer.</p>
 <div class="btns">
-<button id="bPass" class="main">Passer</button>
-<button id="bUndo">Annuler</button>
-<button id="bResign">Abandonner</button>
-<button id="bSuggest">Conseil</button>
-<button id="bNext" class="main" hidden>Partie suivante</button>
+<button id="bPass" class="main" data-text="pass">Passer</button>
+<button id="bUndo" data-text="undo">Annuler</button>
+<button id="bResign" data-text="resign">Abandon</button>
+<button id="bSuggest" data-text="hint">Conseil</button>
+<button id="bNext" class="main" data-text="next" hidden>Partie suivante</button>
 </div>
 </main>
 <dialog id="dOpts">
-<h2>Options</h2>
-<label><input type="checkbox" id="oScore"> Score</label>
-<label><input type="checkbox" id="oDead"> Pierres mortes</label>
-<label>Ordinateur <select id="oForce"></select></label>
-<p>Un changement en cours de partie vaut pour la partie suivante.</p>
+<h2 data-text="options">Options</h2>
+<label><input type="checkbox" id="oScore"> <span data-text="score">Score</span></label>
+<label><input type="checkbox" id="oDead"> <span data-text="deadStones">Pierres mortes</span></label>
+<label><span data-text="computer">Ordinateur</span> <select id="oForce"></select></label>
+<p data-text="forceNote">Un changement en cours de partie vaut pour la partie suivante.</p>
+<label><span data-text="language">Langue</span> <select id="oLanguage"><option value="fr">Français</option><option value="en">English</option></select></label>
 <p id="oLevel"></p>
 <p id="oScoreLine" hidden></p>
 <p id="oStats"></p>
-<div class="btns"><button id="oClose" class="main" type="button">Fermer</button></div>
+<div class="btns"><button id="oClose" class="main" type="button" data-text="close">Fermer</button></div>
 </dialog>
 <dialog id="dScore">
-<h2>Score</h2>
-<table><thead><tr><td></td><td>Noir</td><td>Blanc</td></tr></thead><tbody id="sBody"></tbody></table>
+<h2 data-text="score">Score</h2>
+<table><thead><tr><td></td><td data-text="black">Noir</td><td data-text="white">Blanc</td></tr></thead><tbody id="sBody"></tbody></table>
 <p id="sResult"></p>
-<div class="btns"><button id="sAccept" class="main" type="button">Accepter</button><button id="sDispute" type="button">Contester, continuer</button></div>
+<div class="btns"><button id="sAccept" class="main" type="button" data-text="accept">Accepter</button><button id="sDispute" type="button" data-text="dispute">Contester, continuer</button></div>
 </dialog>
 <script type="module" src="app.js"></script>
 </body>

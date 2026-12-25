@@ -331,7 +331,7 @@ const STRENGTHS = [
 const MOVE_TIME = 5000;
 const strengthOf = i => STRENGTHS[Math.max(0, Math.min(STRENGTHS.length - 1, i | 0))];
 // Forces proposées au joueur, indépendantes de son kyu ; strength est un indice dans STRENGTHS.
-const FORCES = [{ label: "Facile", strength: 1 }, { label: "Moyen", strength: 3 }, { label: "Fort", strength: 7 }], FORCE_START = 1;
+const FORCES = [{ label: "Facile", strength: 1 }, { label: "Moyen", strength: 3 }, { label: "Fort", strength: 7 }], FORCE_START = 0;
 // Niveaux 0 à 9, de 12 à 3 kyu : le joueur a Noir jusqu'à 8 kyu, Blanc ensuite. Noir reçoit de 4 à 0 pierres, puis de 0 à 4.
 const LEVEL_FLOOR = 0, LEVEL_START = 0, LEVEL_CEIL = 9;
 function placeHandicap(b, n) {

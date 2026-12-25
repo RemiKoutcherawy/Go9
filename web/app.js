@@ -1,4 +1,5 @@
 import * as G from "../core/engine.js";
+import { TEXTS, pickLanguage } from "./i18n.js";
 {
   const byId = id => document.getElementById(id);
   const ui = {
@@ -17,6 +18,7 @@ import * as G from "../core/engine.js";
     oDead: byId("oDead"),
     oLevel: byId("oLevel"),
     oForce: byId("oForce"),
+    oLanguage: byId("oLanguage"),
     oScoreLine: byId("oScoreLine"),
     oStats: byId("oStats"),
     oClose: byId("oClose"),
@@ -29,7 +31,8 @@ import * as G from "../core/engine.js";
   const M = 40, STEP = 55, KEY = "go9.v3", OLD_KEY = "go9.v2";
   const svg = ui.board;
   const pending = new Map();
-  let S, prefs, worker = null, reqId = 0, thinking = false, kbd = false;
+  const REPLY_DELAY = 150;
+  let S, prefs, T = TEXTS.fr, shown = null, say = null, reqId = 0, thinking = false, kbd = false;
   const setupOf = (level = prefs.level) => G.levelSetup(level);
   const loadPrefs = () => {
     try {
@@ -41,7 +44,7 @@ import * as G from "../core/engine.js";
     } catch { return {}; }
   };
   const save = () => {
-    try { localStorage.setItem(KEY, JSON.stringify({ level: prefs.level, force: prefs.force, game: { ...S, marks: null, scoring: null }, showScore: !!prefs.showScore, showDead: !!prefs.showDead, stats: prefs.stats || [] })); } catch { /* stockage indisponible : la partie continue sans sauvegarde */ }
+    try { localStorage.setItem(KEY, JSON.stringify({ level: prefs.level, force: prefs.force, language: prefs.language, game: { ...S, marks: null, scoring: null }, showScore: !!prefs.showScore, showDead: !!prefs.showDead, stats: prefs.stats || [] })); } catch { /* stockage indisponible : la partie continue sans sauvegarde */ }
   };
   const fresh = () => {
     const setup = setupOf();
@@ -63,24 +66,35 @@ import * as G from "../core/engine.js";
     }
     return out.join("");
   })();
-  const defs = `<defs><linearGradient id="wood" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e2b565"/><stop offset="1" stop-color="#c58e3e"/></linearGradient><radialGradient id="gB" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#707070"/><stop offset=".5" stop-color="#262626"/><stop offset="1" stop-color="#050505"/></radialGradient><radialGradient id="gW" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#ece7dc"/><stop offset="1" stop-color="#b9b2a3"/></radialGradient></defs>`;
-  const fmt = v => String(v).replace(".", ",");
-  const percent = x => `${Math.round(x * 100)} %`;
-  const statusLine = text => { ui.status.textContent = text; };
+  const defs = `<defs><linearGradient id="wood" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e2b565"/><stop offset="1" stop-color="#c58e3e"/></linearGradient><radialGradient id="gB" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#707070"/><stop offset=".5" stop-color="#262626"/><stop offset="1" stop-color="#050505"/></radialGradient><radialGradient id="gW" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#ece7dc"/><stop offset="1" stop-color="#b9b2a3"/></radialGradient>${["B", "W"].map(c => `<g id="s${c}"><ellipse cx="3" cy="4" rx="25" ry="24" fill="#000" fill-opacity=".3"/><circle r="25.5" fill="url(#g${c})"/></g>`).join("")}</defs>`;
+  const grid = Array.from({ length: 9 }, (_, i) => {
+    const a = M + i * STEP, end = M + 8 * STEP;
+    return `<path d="M${M} ${a}H${end}M${a} ${M}V${end}" stroke="#3d2a14" stroke-width="${i % 8 ? 1.2 : 2}"/>`;
+  }).join("");
+  const hoshi = [[2, 2], [6, 2], [4, 4], [2, 6], [6, 6]].map(([x, y]) => `<circle cx="${M + x * STEP}" cy="${M + y * STEP}" r="4" fill="#3d2a14"/>`).join("");
+  svg.innerHTML = `${defs}<rect width="520" height="520" rx="8" fill="url(#wood)"/>${grain}${grid}${hoshi}<g id="stones"></g><rect id="cursor" x="-100" y="-100" width="54" height="54" rx="6" fill="none" stroke="#ffd2c4" stroke-width="3" pointer-events="none"/><circle id="ghost" r="25" cx="-100" cy="-100" opacity=".45" pointer-events="none"/>`;
+  const stones = byId("stones"), cursor = byId("cursor"), ghost = byId("ghost");
+  const drawCursor = () => {
+    const [x, y] = kbd && document.activeElement === svg && S.cursor ? xy(S.cursor) : [-73, -73];
+    cursor.setAttribute("x", x - 27);
+    cursor.setAttribute("y", y - 27);
+  };
+  const hideGhost = () => ghost.setAttribute("cx", "-100");
+  let drawn = "";
+  const statusLine = text => {
+    say = text;
+    ui.status.textContent = text();
+  };
   const render = () => {
-    const { b } = build(), parts = [defs, `<rect width="520" height="520" rx="8" fill="url(#wood)"/>`, grain];
-    for (let i = 0; i < 9; i++) {
-      const a = M + i * STEP;
-      parts.push(`<line x1="${M}" y1="${a}" x2="${M + 8 * STEP}" y2="${a}" stroke="#3d2a14" stroke-width="${i % 8 ? 1.2 : 2}"/><line x1="${a}" y1="${M}" x2="${a}" y2="${M + 8 * STEP}" stroke="#3d2a14" stroke-width="${i % 8 ? 1.2 : 2}"/>`);
-    }
-    for (const [x, y] of [[2, 2], [6, 2], [4, 4], [2, 6], [6, 6]]) parts.push(`<circle cx="${M + x * STEP}" cy="${M + y * STEP}" r="4" fill="#3d2a14"/>`);
+    const { b } = build(), parts = [];
+    shown = b;
     const sc = S.scoring || S.marks;
     const review = !!S.scoring && !S.over, showDead = review || !!prefs.showDead, showScore = review || !!prefs.showScore;
     for (const p of G.POINTS) {
       const v = b.c[p];
       if (v !== 1 && v !== 2) continue;
       const [x, y] = xy(p), dead = showDead && sc && sc.dead.has(p);
-      parts.push(`<g opacity="${dead ? 0.45 : 1}"><ellipse cx="${x + 3}" cy="${y + 4}" rx="25" ry="24" fill="#000" fill-opacity=".3"/><circle cx="${x}" cy="${y}" r="25.5" fill="url(#g${v === 1 ? "B" : "W"})"/></g>`);
+      parts.push(`<use href="#s${v === 1 ? "B" : "W"}" x="${x}" y="${y}"${dead ? ' opacity=".45"' : ""}/>`);
       if (dead) parts.push(`<path d="M${x - 10} ${y - 10}L${x + 10} ${y + 10}M${x + 10} ${y - 10}L${x - 10} ${y + 10}" stroke="#e4572e" stroke-width="4" stroke-linecap="round"/>`);
     }
     if (showScore && sc) for (const p of sc.score.seki) {
@@ -99,13 +113,12 @@ import * as G from "../core/engine.js";
       const [x, y] = xy(S.hint);
       parts.push(`<circle cx="${x}" cy="${y}" r="22" fill="none" stroke="#e4572e" stroke-width="4" stroke-dasharray="6 5"/>`);
     }
-    if (kbd && document.activeElement === svg && S.cursor) {
-      const [x, y] = xy(S.cursor);
-      parts.push(`<rect x="${x - 27}" y="${y - 27}" width="54" height="54" rx="6" fill="none" stroke="#ffd2c4" stroke-width="3"/>`);
-    }
-    parts.push(`<circle id="ghost" r="25" cx="-100" cy="-100" fill="url(#g${b.turn === 1 ? "B" : "W"})" opacity=".45" pointer-events="none"/>`);
-    svg.innerHTML = parts.join("");
-    ui.level.textContent = setupOf(S.over ? prefs.level : (S.levelAtStart ?? prefs.level)).label;
+    const layer = parts.join("");
+    if (layer !== drawn) stones.innerHTML = drawn = layer;
+    ghost.setAttribute("fill", `url(#g${b.turn === 1 ? "B" : "W"})`);
+    hideGhost();
+    drawCursor();
+    ui.level.textContent = T.level(setupOf(S.over ? prefs.level : (S.levelAtStart ?? prefs.level)));
     const myTurn = !S.over && !thinking && !S.scoring && b.turn === S.human;
     ui.bPass.hidden = S.over;
     ui.bUndo.hidden = S.over;
@@ -118,23 +131,39 @@ import * as G from "../core/engine.js";
     ui.bUndo.disabled = S.over || thinking || !S.moves.some((_, i) => mover(i) === S.human);
     ui.bNext.disabled = thinking;
   };
-  const ask = (kind, extra) => {
-    const msg = { id: ++reqId, kind, moves: S.moves, komi: S.komi, level: S.strength, stones: S.stones, seed: (Date.now() & 0xffffff) | 1, ...extra };
-    if (worker) return new Promise(res => { pending.set(msg.id, res); worker.postMessage(msg); });
-    return new Promise(res => setTimeout(() => res(G.answer(msg, true)), 30));
+  const openWorker = () => {
+    try {
+      const w = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
+      w.onmessage = e => { const r = pending.get(e.data.id); pending.delete(e.data.id); r && r(e.data); };
+      w.onerror = () => { worker = analyst = null; for (const [, r] of pending) r({ move: 0, ownership: null }); pending.clear(); };
+      return w;
+    } catch { return null; }
   };
-  try {
-    worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
-    worker.onmessage = e => { const r = pending.get(e.data.id); pending.delete(e.data.id); r && r(e.data); };
-    worker.onerror = () => { worker = null; for (const [, r] of pending) r({ move: 0, ownership: null }); pending.clear(); };
-  } catch { worker = null; }
+  let worker = openWorker(), analyst = worker && openWorker(), background = 0, timer = 0;
+  const cancelBackground = () => {
+    clearTimeout(timer);
+    if (!pending.delete(background) || !analyst) return;
+    analyst.terminate();
+    analyst = openWorker();
+  };
+  const ask = (kind, inBackground = false) => {
+    cancelBackground();
+    const msg = { id: ++reqId, kind, moves: S.moves, komi: S.komi, level: S.strength, stones: S.stones, seed: (Date.now() & 0xffffff) | 1 };
+    if (inBackground) background = msg.id;
+    const target = inBackground ? analyst : worker;
+    if (target) return new Promise(res => { pending.set(msg.id, res); target.postMessage(msg); });
+    return new Promise(res => {
+      const id = setTimeout(() => res(G.answer(msg, true)), 30);
+      if (inBackground) timer = id;
+    });
+  };
   // Lance une tâche asynchrone sans l'attendre ; en cas d'erreur, l'interface est débloquée au lieu de rester figée.
   const launch = task => {
     task().catch(err => {
       console.error(err);
       thinking = false;
       render();
-      statusLine("Erreur inattendue. Annulez le dernier coup ou rechargez la page.");
+      statusLine(() => T.error);
     });
   };
   const afterMove = () => {
@@ -144,17 +173,17 @@ import * as G from "../core/engine.js";
     if (b.passes >= 2 && S.moves.length - (S.resume || 0) >= 2) { launch(startScoring); return; }
     if (b.turn !== S.human) { launch(engineTurn); return; }
     const last = S.moves[S.moves.length - 1];
-    if (last === G.PASS) statusLine("L'ordinateur passe.");
-    else statusLine("À vous de jouer.");
+    if (last === G.PASS) statusLine(() => T.computerPasses);
+    else statusLine(() => T.yourTurn);
     if (prefs.showScore || prefs.showDead) launch(refreshMarks);
   };
   const engineTurn = async () => {
     thinking = true;
     render();
-    statusLine("L'ordinateur réfléchit…");
+    statusLine(() => T.thinking);
     const t0 = Date.now(), at = S.moves.length;
     const r = await ask("genmove");
-    await new Promise(res => setTimeout(res, Math.max(0, 280 - (Date.now() - t0))));
+    await new Promise(res => setTimeout(res, Math.max(0, REPLY_DELAY - (Date.now() - t0))));
     thinking = false;
     if (S.moves.length !== at || S.over) return render();
     if (r.resign) {
@@ -174,8 +203,8 @@ import * as G from "../core/engine.js";
     if (p !== G.PASS) {
       if (b.c[p] === 1 || b.c[p] === 2) return;
       const t = b.clone();
-      if (p === b.ko) return statusLine("Coup interdit : ko.");
-      if (!G.play(t, p)) return statusLine("Coup interdit.");
+      if (p === b.ko) return statusLine(() => T.ko);
+      if (!G.play(t, p)) return statusLine(() => T.illegal);
     }
     S.moves.push(p);
     S.hint = 0;
@@ -185,7 +214,7 @@ import * as G from "../core/engine.js";
   const startScoring = async () => {
     thinking = true;
     render();
-    statusLine("Deux passes…");
+    statusLine(() => T.twoPasses);
     const r = await ask("analyse");
     thinking = false;
     if (S.over) return render();
@@ -195,11 +224,12 @@ import * as G from "../core/engine.js";
     const dead = G.deadStones(b, own), score = G.territoryScore(b, dead, S.komi, own);
     S.scoring = { dead, score };
     render();
-    const rows = [["Territoire", score.territory[1].length, score.territory[2].length], ["Prisonniers", score.prisoners[1], score.prisoners[2]], ["Komi", 0, fmt(S.komi)], ["Total", fmt(score.black), fmt(score.white)]];
+    const rows = [[T.territory, score.territory[1].length, score.territory[2].length], [T.prisoners, score.prisoners[1], score.prisoners[2]], [T.komi, 0, T.number(S.komi)], [T.total, T.number(score.black), T.number(score.white)]];
     ui.sBody.innerHTML = rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("");
     const m = Math.abs(score.margin);
-    ui.sResult.textContent = m === 0 ? "Égalité." : `${score.margin > 0 ? "Noir" : "Blanc"} gagne de ${fmt(m)} point${m >= 2 ? "s" : ""}.`;
-    statusLine(`Deux passes. ${ui.sResult.textContent}`);
+    const result = () => m === 0 ? T.tie : T.wins(score.margin > 0, m);
+    ui.sResult.textContent = result();
+    statusLine(() => T.scored(result()));
     ui.dScore.showModal();
   };
   // Fermer la fenêtre du score sans contester (Échap compris) vaut acceptation.
@@ -218,16 +248,15 @@ import * as G from "../core/engine.js";
     save();
     ui.dScore.close();
     render();
-    statusLine("La partie continue. Jouez pour régler les groupes contestés, puis passez.");
+    statusLine(() => T.continues);
     if (prefs.showScore || prefs.showDead) launch(refreshMarks);
   };
   // Le niveau qui en résulte est affiché en tête de page : le message ne donne que l'issue.
-  const resultSentence = (winner, byResign) => {
-    if (winner === 0) return "Égalité.";
-    const verdict = winner === S.human ? "Gagné" : "Perdu";
-    if (byResign) return `${verdict} par abandon.`;
-    const m = Math.abs(S.scoring.score.margin);
-    return `${verdict} de ${fmt(m)} point${m >= 2 ? "s" : ""}.`;
+  const resultLine = game => {
+    if (!game.outcome) return game.resultLine || T.over;
+    const { winner, margin, completed } = game.outcome;
+    const sentence = winner === 0 ? T.tie : T.outcome(winner === game.human, margin);
+    return completed ? `${sentence} ${T.completed}` : sentence;
   };
   const finish = (winner, byResign) => {
     if (S.over) return;
@@ -238,11 +267,10 @@ import * as G from "../core/engine.js";
     S.result = tie ? "0" : `${winner === 1 ? "B" : "W"}+${byResign ? "R" : ""}`;
     prefs.stats = [...(prefs.stats || []), { won, tie, kyu: setupOf(before).kyu, strength: S.strength }];
     if (!tie) prefs.level = Math.max(G.LEVEL_FLOOR, Math.min(G.LEVEL_CEIL, prefs.level + (won ? 1 : -1)));
-    S.resultLine = resultSentence(winner, byResign);
-    if (won && before === G.LEVEL_CEIL) S.resultLine += " Félicitations, vous avez terminé le parcours !";
+    S.outcome = { winner, margin: byResign ? null : Math.abs(S.scoring.score.margin), completed: won && before === G.LEVEL_CEIL };
     save();
     render();
-    statusLine(S.resultLine);
+    statusLine(() => resultLine(S));
     fillOptions();
   };
   const newGame = () => {
@@ -261,23 +289,21 @@ import * as G from "../core/engine.js";
     if (!S.over && !thinking && !S.moves.some((_, i) => mover(i) === S.human)) S.strength = G.FORCES[prefs.force].strength;
     save();
   };
-  // Raisons de la couche de connaissances, formulées comme un conseil.
-  const ADVICE = { capture: "capturer", ladder: "prendre en échelle", save: "sauver la chaîne menacée", connect: "relier vos groupes", cut: "couper les groupes adverses", eye: "faire un œil", kill: "détruire l'œil adverse", run: "renforcer le groupe faible", center: "prendre le centre", approach: "s'installer près du centre" };
   const suggestMove = async () => {
     if (S.over || thinking || S.scoring) return;
     const { b } = build();
     if (b.turn !== S.human) return;
     thinking = true;
     render();
-    statusLine("Recherche d'un coup…");
+    statusLine(() => T.searching);
     const at = S.moves.length;
     const r = await ask("hint");
     thinking = false;
     if (S.moves.length !== at || S.over) return render();
     S.hint = r.move || 0;
     render();
-    const why = ADVICE[r.reason], chances = r.chance ? ` Vos chances : ${percent(r.chance)}.` : "";
-    statusLine(S.hint ? `Conseil : ${why || "le coup marqué"}.${chances}` : `Conseil : passer, plus aucun coup ne rapporte.${chances}`);
+    statusLine(() => T.hintLine(r.move, r.reason, r.chance));
+    if (prefs.showScore || prefs.showDead) launch(refreshMarks);
   };
   ui.bSuggest.onclick = () => launch(suggestMove);
   ui.bPass.onclick = () => humanPlay(G.PASS);
@@ -302,14 +328,15 @@ import * as G from "../core/engine.js";
   const fillOptions = () => {
     ui.oScore.checked = !!prefs.showScore;
     ui.oDead.checked = !!prefs.showDead;
-    ui.oLevel.textContent = setupOf().label;
+    ui.oLevel.textContent = T.level(setupOf());
     ui.oForce.value = String(prefs.force);
+    ui.oLanguage.value = prefs.language;
     const st = prefs.stats || [];
     const wins = st.filter(g => g.won).length;
     const ties = st.filter(g => g.tie).length;
-    ui.oStats.textContent = st.length ? `${st.length} partie${st.length > 1 ? "s" : ""} jouée${st.length > 1 ? "s" : ""}, ${wins} victoire${wins > 1 ? "s" : ""}${ties ? `, ${ties} égalité${ties > 1 ? "s" : ""}` : ""}.` : "Aucune partie jouée.";
+    ui.oStats.textContent = st.length ? T.games(st.length, wins, ties) : T.noGames;
     const sc = S.scoring || S.marks;
-    const line = sc ? `Score : Noir ${fmt(sc.score.black)}, Blanc ${fmt(sc.score.white)}.` : "Score…";
+    const line = sc ? T.scoreLine(sc.score.black, sc.score.white) : T.scorePending;
     ui.score.hidden = !prefs.showScore;
     ui.score.textContent = prefs.showScore ? line : "";
     ui.oScoreLine.hidden = !prefs.showScore || !sc;
@@ -317,10 +344,10 @@ import * as G from "../core/engine.js";
   };
   let markSeq = 0;
   const refreshMarks = async () => {
-    if (!prefs.showScore && !prefs.showDead) { S.marks = null; render(); fillOptions(); return; }
+    if (!prefs.showScore && !prefs.showDead) { cancelBackground(); S.marks = null; render(); fillOptions(); return; }
     if (S.scoring) { S.marks = S.scoring; render(); fillOptions(); return; }
     const seq = ++markSeq, at = S.moves.length, game = S;
-    const r = await ask("analyse");
+    const r = await ask("analyse", true);
     if (seq !== markSeq || S !== game || S.moves.length !== at) return;
     const { b } = build();
     const own = r.ownership || new Array(G.SIZE).fill(0);
@@ -338,15 +365,14 @@ import * as G from "../core/engine.js";
   };
   svg.addEventListener("click", e => { const p = pointAt(e); if (p) { S.cursor = p; humanPlay(p); } });
   svg.addEventListener("pointermove", e => {
-    const g = byId("ghost"), p = pointAt(e);
-    if (!g) return;
-    const { b } = build();
-    if (!p || b.c[p] || S.over || thinking || b.turn !== S.human || e.pointerType === "touch") { g.setAttribute("cx", "-100"); return; }
+    const p = pointAt(e);
+    if (!p || shown.c[p] || S.over || thinking || shown.turn !== S.human || e.pointerType === "touch") return hideGhost();
     const [x, y] = xy(p);
-    g.setAttribute("cx", x); g.setAttribute("cy", y);
+    ghost.setAttribute("cx", x);
+    ghost.setAttribute("cy", y);
   });
-  svg.addEventListener("pointerleave", () => { const g = byId("ghost"); g && g.setAttribute("cx", "-100"); });
-  svg.addEventListener("blur", () => { if (kbd) { kbd = false; render(); } });
+  svg.addEventListener("pointerleave", hideGhost);
+  svg.addEventListener("blur", () => { kbd = false; drawCursor(); });
   svg.addEventListener("keydown", e => {
     const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (d) {
@@ -354,15 +380,32 @@ import * as G from "../core/engine.js";
       const x = Math.max(0, Math.min(8, G.px(S.cursor) + d[0])), y = Math.max(0, Math.min(8, G.py(S.cursor) + d[1]));
       S.cursor = G.pt(x, y);
       kbd = true;
-      render();
+      drawCursor();
     } else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); humanPlay(S.cursor); }
   });
   document.addEventListener("keydown", e => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); if (!S.over) ui.bUndo.click(); }
   });
+  const translate = () => {
+    T = TEXTS[prefs.language];
+    document.documentElement.lang = prefs.language;
+    for (const el of document.querySelectorAll("[data-text]")) el.textContent = T[el.dataset.text];
+    for (const el of document.querySelectorAll("[data-label]")) el.setAttribute("aria-label", T[el.dataset.label]);
+    ui.bGear.title = T.options;
+    ui.oForce.innerHTML = T.forces.map((label, i) => `<option value="${i}">${label}</option>`).join("");
+  };
+  ui.oLanguage.onchange = e => {
+    prefs.language = e.target.value;
+    translate();
+    save();
+    render();
+    fillOptions();
+    ui.status.textContent = say();
+  };
   const start = () => {
-    ui.oForce.innerHTML = G.FORCES.map((f, i) => `<option value="${i}">${f.label}</option>`).join("");
     prefs = loadPrefs();
+    prefs.language = pickLanguage(prefs.language, navigator.language);
+    translate();
     prefs.level = Number.isInteger(prefs.level) ? Math.max(G.LEVEL_FLOOR, Math.min(G.LEVEL_CEIL, prefs.level)) : G.LEVEL_START;
     prefs.force = G.FORCES[prefs.force] ? prefs.force : G.FORCE_START;
     prefs.stats = Array.isArray(prefs.stats) ? prefs.stats : [];
@@ -376,7 +419,7 @@ import * as G from "../core/engine.js";
     } else if (g && g.over) {
       S = { ...fresh(), ...g, scoring: null, marks: null, over: true, levelAtStart: g.levelAtStart ?? prefs.level };
       render();
-      statusLine(g.resultLine || "Partie terminée.");
+      statusLine(() => resultLine(S));
       if (prefs.showScore || prefs.showDead) launch(refreshMarks);
     } else {
       newGame();
@@ -384,4 +427,5 @@ import * as G from "../core/engine.js";
     fillOptions();
   };
   start();
+  navigator.serviceWorker?.register(new URL("./sw.js", import.meta.url)).catch(console.warn);
 }
