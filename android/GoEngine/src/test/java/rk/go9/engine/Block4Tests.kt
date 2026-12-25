@@ -42,13 +42,13 @@ class Block4Tests {
     fun answerAnalyse() {
         val result = answer(AnswerRequest(kind = "analyse", moves = listOf(pt(4, 4), pt(2, 2)), komi = 6.5, seed = 3), quick = true)
         assertTrue(result is AnswerResult.Analyse)
-        assertEquals(SIZE, result.ownership.size)
+        assertEquals(SIZE, (result as AnswerResult.Analyse).ownership.size)
     }
     @Test
     fun answerHint() {
         val result = answer(AnswerRequest(kind = "hint", moves = listOf(pt(4, 4), pt(2, 2)), komi = 6.5, seed = 3), quick = true)
         assertTrue(result is AnswerResult.Move)
-        val move = result.result
+        val move = (result as AnswerResult.Move).result
         assertTrue(move.resign != true)
         assertEquals(SIZE, move.ownership.size)
     }
@@ -57,7 +57,7 @@ class Block4Tests {
         val req = AnswerRequest(kind = "move", moves = listOf(pt(4, 4), pt(2, 2)), komi = 6.5, level = 4, seed = 3)
         val result = answer(req, quick = true)
         assertTrue(result is AnswerResult.Move)
-        val move = result.result
+        val move = (result as AnswerResult.Move).result
         val b = replay(req.moves, 0).b
         assertTrue(move.move == PASS || wouldBeLegal(b, move.move, b.turn))
     }
@@ -66,7 +66,7 @@ class Block4Tests {
         val req = AnswerRequest(kind = "move", moves = emptyList(), komi = 0.5, level = 0, stones = 5, seed = 1)
         val result = answer(req, quick = true)
         assertTrue(result is AnswerResult.Move)
-        val move = result.result
+        val move = (result as AnswerResult.Move).result
         val b = replay(emptyList(), 5).b
         assertEquals(WHITE, b.turn)
         assertTrue(move.move == PASS || wouldBeLegal(b, move.move, b.turn))

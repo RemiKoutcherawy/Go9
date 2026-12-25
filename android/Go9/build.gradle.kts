@@ -3,9 +3,8 @@ plugins {
     kotlin("android")
 }
 android {
-    namespace = "rk.go9"
+    namespace = "RK.Go9"
     compileSdk = 35
-    buildToolsVersion = "35.0.0"
     defaultConfig {
         applicationId = "RK.Go9"
         minSdk = 26
@@ -19,9 +18,6 @@ android {
     }
     kotlinOptions {
         jvmTarget = "17"
-    }
-    lint {
-        disable += "IconLauncherShape"
     }
 }
 dependencies {
