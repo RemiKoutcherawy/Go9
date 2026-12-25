@@ -19,7 +19,6 @@ class ParityTests {
         val games = parity["games"]!!.arr()
         assertEquals(20, games.size)
         var totalTurns = 0
-        var totalMismatches = 0
         for ((gameIndex, gameValue) in games.withIndex()) {
             val game = gameValue.obj()
             val seed = game["seed"]!!.long().toInt()
@@ -32,11 +31,10 @@ class ParityTests {
             for (turn in expectedMoves.indices) {
                 val result = answer(AnswerRequest(kind = "move", moves = movesSoFar.toList(), komi = komi, level = level, stones = stones, seed = seed))
                 assertTrue(result is AnswerResult.Move)
-                val generated = (result as AnswerResult.Move).result
+                val generated = result.result
                 val expected = expectedMoves[turn]
                 totalTurns++
                 if (generated.move != expected) {
-                    totalMismatches++
                     throw AssertionError("partie $gameIndex tour $turn : Kotlin=${coord(generated.move)} JS=${coord(expected)} moves=$movesSoFar")
                 }
                 if (turn == resignAt) assertEquals(true, generated.resign)
@@ -47,7 +45,6 @@ class ParityTests {
                 if (result is AnswerResult.Move) assertEquals(true, result.result.resign)
             }
         }
-        assertEquals(0, totalMismatches, "$totalMismatches divergences sur $totalTurns coups")
         println("Parité vérifiée : $totalTurns coups sur ${games.size} parties, 0 divergence")
     }
     private fun coord(p: Int): String {
