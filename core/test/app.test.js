@@ -88,9 +88,16 @@ Deno.test("la langue suit le navigateur, puis le choix du joueur", async () => {
   assertEquals(els.status.textContent, "À vous de jouer.");
   assertEquals(state().language, "fr");
 });
-Deno.test("les deux langues ont les mêmes textes", () => {
-  assertEquals(Object.keys(TEXTS.en), Object.keys(TEXTS.fr));
-  assertEquals(Object.keys(TEXTS.en.advice), Object.keys(TEXTS.fr.advice));
+Deno.test("les textes sont complets dans les deux langues", () => {
+  for (const key of Object.keys(TEXTS.fr)) {
+    assert(TEXTS.fr[key] && TEXTS.en[key], key);
+    assertEquals(typeof TEXTS.en[key], typeof TEXTS.fr[key]);
+  }
+  const start = G.levelSetup(0);
+  assertEquals([TEXTS.fr.level(start), TEXTS.en.level(start)], ["12 kyu · vous jouez Noir · 4 pierres de handicap", "12 kyu · you play Black · 4 handicap stones"]);
+  assertEquals([TEXTS.fr.outcome(true, 1.5), TEXTS.en.outcome(false, null)], ["Gagné de 1,5 point.", "Lost by resignation."]);
+  assertEquals([TEXTS.fr.games(2, 1, 1), TEXTS.en.games(1, 0, 0)], ["2 parties jouées, 1 victoire, 1 égalité.", "1 game played, 0 win."]);
+  assertEquals([TEXTS.fr.hintLine(5, "eye", 0.5), TEXTS.en.hintLine(0, "", 0)], ["Conseil : faire un œil. Vos chances : 50 %.", "Hint: pass, no move gains anything."]);
 });
 Deno.test("jouer interrompt l'analyse en cours sans retarder l'ordinateur", async () => {
   const workers = [];

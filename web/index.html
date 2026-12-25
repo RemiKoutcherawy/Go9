@@ -40,9 +40,9 @@ dialog p{margin:10px 0 0;color:var(--mute)}
 dialog .btns{margin-top:16px;width:auto;flex-wrap:wrap}
 dialog .btns button{flex:0 0 auto;min-width:96px;padding:0 16px}
 dialog table{border-collapse:collapse;width:100%}
-dialog td{padding:4px 8px;text-align:right}
-dialog td:first-child{text-align:left;color:var(--mute)}
-dialog thead td{color:var(--mute)}
+dialog td,dialog th{padding:4px 8px;text-align:right}
+dialog th{font-weight:400;color:var(--mute)}
+dialog th[scope=row]{text-align:left}
 #sResult{color:var(--ink);font-weight:600}
 @media(max-width:420px){main .btns button{font-size:13px;padding:0 2px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -80,7 +80,7 @@ dialog thead td{color:var(--mute)}
 </dialog>
 <dialog id="dScore">
 <h2 data-text="score">Score</h2>
-<table><thead><tr><td></td><td data-text="black">Noir</td><td data-text="white">Blanc</td></tr></thead><tbody id="sBody"></tbody></table>
+<table><thead><tr><td></td><th scope="col" data-text="black">Noir</th><th scope="col" data-text="white">Blanc</th></tr></thead><tbody id="sBody"></tbody></table>
 <p id="sResult"></p>
 <div class="btns"><button id="sAccept" class="main" type="button" data-text="accept">Accepter</button><button id="sDispute" type="button" data-text="dispute">Contester, continuer</button></div>
 </dialog>

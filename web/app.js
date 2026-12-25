@@ -66,7 +66,8 @@ import { TEXTS, pickLanguage } from "./i18n.js";
     }
     return out.join("");
   })();
-  const defs = `<defs><linearGradient id="wood" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e2b565"/><stop offset="1" stop-color="#c58e3e"/></linearGradient><radialGradient id="gB" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#707070"/><stop offset=".5" stop-color="#262626"/><stop offset="1" stop-color="#050505"/></radialGradient><radialGradient id="gW" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#ece7dc"/><stop offset="1" stop-color="#b9b2a3"/></radialGradient>${["B", "W"].map(c => `<g id="s${c}"><ellipse cx="3" cy="4" rx="25" ry="24" fill="#000" fill-opacity=".3"/><circle r="25.5" fill="url(#g${c})"/></g>`).join("")}</defs>`;
+  const stoneShapes = ["B", "W"].map(c => `<g id="s${c}"><ellipse cx="3" cy="4" rx="25" ry="24" fill="#000" fill-opacity=".3"/><circle r="25.5" fill="url(#g${c})"/></g>`).join("");
+  const defs = `<defs><linearGradient id="wood" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e2b565"/><stop offset="1" stop-color="#c58e3e"/></linearGradient><radialGradient id="gB" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#707070"/><stop offset=".5" stop-color="#262626"/><stop offset="1" stop-color="#050505"/></radialGradient><radialGradient id="gW" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#ece7dc"/><stop offset="1" stop-color="#b9b2a3"/></radialGradient>${stoneShapes}</defs>`;
   const grid = Array.from({ length: 9 }, (_, i) => {
     const a = M + i * STEP, end = M + 8 * STEP;
     return `<path d="M${M} ${a}H${end}M${a} ${M}V${end}" stroke="#3d2a14" stroke-width="${i % 8 ? 1.2 : 2}"/>`;
@@ -85,36 +86,45 @@ import { TEXTS, pickLanguage } from "./i18n.js";
     say = text;
     ui.status.textContent = text();
   };
+  const stoneMarkup = (p, color, dead) => {
+    const [x, y] = xy(p), shape = color === 1 ? "B" : "W";
+    if (!dead) return `<use href="#s${shape}" x="${x}" y="${y}"/>`;
+    return `<use href="#s${shape}" x="${x}" y="${y}" opacity=".45"/><path d="M${x - 10} ${y - 10}L${x + 10} ${y + 10}M${x + 10} ${y - 10}L${x - 10} ${y + 10}" stroke="#e4572e" stroke-width="4" stroke-linecap="round"/>`;
+  };
+  const sekiMarkup = p => {
+    const [x, y] = xy(p);
+    return `<circle cx="${x}" cy="${y}" r="6" fill="none" stroke="#e4572e" stroke-width="2.5"/>`;
+  };
+  const territoryMarkup = (p, fill) => {
+    const [x, y] = xy(p);
+    return `<rect x="${x - 9}" y="${y - 9}" width="18" height="18" rx="2" fill="${fill}" stroke="#3d2a14" stroke-width="1"/>`;
+  };
+  const scoreMarkup = ({ seki, territory }) => [...seki.map(sekiMarkup), ...territory[1].map(p => territoryMarkup(p, "#111")), ...territory[2].map(p => territoryMarkup(p, "#fff"))];
+  const lastMarkup = p => {
+    const [x, y] = xy(p);
+    return `<circle cx="${x}" cy="${y}" r="8" fill="#e4572e"/>`;
+  };
+  const hintMarkup = p => {
+    const [x, y] = xy(p);
+    return `<circle cx="${x}" cy="${y}" r="22" fill="none" stroke="#e4572e" stroke-width="4" stroke-dasharray="6 5"/>`;
+  };
+  const stonesLayer = b => {
+    const sc = S.scoring || S.marks, review = !!S.scoring && !S.over;
+    const dead = sc && (review || prefs.showDead) ? sc.dead : new Set();
+    const parts = G.POINTS.filter(p => b.c[p] === 1 || b.c[p] === 2).map(p => stoneMarkup(p, b.c[p], dead.has(p)));
+    if (sc && (review || prefs.showScore)) parts.push(...scoreMarkup(sc.score));
+    if (b.last > 0 && b.c[b.last]) parts.push(lastMarkup(b.last));
+    if (S.hint) parts.push(hintMarkup(S.hint));
+    return parts.join("");
+  };
   const render = () => {
-    const { b } = build(), parts = [];
+    const { b } = build();
     shown = b;
-    const sc = S.scoring || S.marks;
-    const review = !!S.scoring && !S.over, showDead = review || !!prefs.showDead, showScore = review || !!prefs.showScore;
-    for (const p of G.POINTS) {
-      const v = b.c[p];
-      if (v !== 1 && v !== 2) continue;
-      const [x, y] = xy(p), dead = showDead && sc && sc.dead.has(p);
-      parts.push(`<use href="#s${v === 1 ? "B" : "W"}" x="${x}" y="${y}"${dead ? ' opacity=".45"' : ""}/>`);
-      if (dead) parts.push(`<path d="M${x - 10} ${y - 10}L${x + 10} ${y + 10}M${x + 10} ${y - 10}L${x - 10} ${y + 10}" stroke="#e4572e" stroke-width="4" stroke-linecap="round"/>`);
+    const layer = stonesLayer(b);
+    if (layer !== drawn) {
+      drawn = layer;
+      stones.innerHTML = layer;
     }
-    if (showScore && sc) for (const p of sc.score.seki) {
-      const [x, y] = xy(p);
-      parts.push(`<circle cx="${x}" cy="${y}" r="6" fill="none" stroke="#e4572e" stroke-width="2.5"/>`);
-    }
-    if (showScore && sc) for (const col of [1, 2]) for (const p of sc.score.territory[col]) {
-      const [x, y] = xy(p);
-      parts.push(`<rect x="${x - 9}" y="${y - 9}" width="18" height="18" rx="2" fill="${col === 1 ? "#111" : "#fff"}" stroke="#3d2a14" stroke-width="1"/>`);
-    }
-    if (b.last > 0 && b.c[b.last]) {
-      const [x, y] = xy(b.last);
-      parts.push(`<circle cx="${x}" cy="${y}" r="8" fill="#e4572e"/>`);
-    }
-    if (S.hint) {
-      const [x, y] = xy(S.hint);
-      parts.push(`<circle cx="${x}" cy="${y}" r="22" fill="none" stroke="#e4572e" stroke-width="4" stroke-dasharray="6 5"/>`);
-    }
-    const layer = parts.join("");
-    if (layer !== drawn) stones.innerHTML = drawn = layer;
     ghost.setAttribute("fill", `url(#g${b.turn === 1 ? "B" : "W"})`);
     hideGhost();
     drawCursor();
@@ -134,8 +144,8 @@ import { TEXTS, pickLanguage } from "./i18n.js";
   const openWorker = () => {
     try {
       const w = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
-      w.onmessage = e => { const r = pending.get(e.data.id); pending.delete(e.data.id); r && r(e.data); };
-      w.onerror = () => { worker = analyst = null; for (const [, r] of pending) r({ move: 0, ownership: null }); pending.clear(); };
+      w.onmessage = e => { const r = pending.get(e.data.id); pending.delete(e.data.id); r?.(e.data); };
+      w.onerror = () => { worker = null; analyst = null; for (const [, r] of pending) r({ move: 0, ownership: null }); pending.clear(); };
       return w;
     } catch { return null; }
   };
@@ -225,7 +235,7 @@ import { TEXTS, pickLanguage } from "./i18n.js";
     S.scoring = { dead, score };
     render();
     const rows = [[T.territory, score.territory[1].length, score.territory[2].length], [T.prisoners, score.prisoners[1], score.prisoners[2]], [T.komi, 0, T.number(S.komi)], [T.total, T.number(score.black), T.number(score.white)]];
-    ui.sBody.innerHTML = rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("");
+    ui.sBody.innerHTML = rows.map(r => `<tr><th scope="row">${r[0]}</th><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("");
     const m = Math.abs(score.margin);
     const result = () => m === 0 ? T.tie : T.wins(score.margin > 0, m);
     ui.sResult.textContent = result();
@@ -427,5 +437,9 @@ import { TEXTS, pickLanguage } from "./i18n.js";
     fillOptions();
   };
   start();
-  navigator.serviceWorker?.register(new URL("./sw.js", import.meta.url)).catch(console.warn);
+  try {
+    await navigator.serviceWorker?.register(new URL("./sw.js", import.meta.url));
+  } catch (error) {
+    console.warn(error);
+  }
 }
