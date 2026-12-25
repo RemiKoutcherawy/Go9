@@ -120,7 +120,9 @@ internal class JsonParser(private val text: String) {
         return JsonNumber(text.substring(start, index))
     }
 }
+@Suppress("UNCHECKED_CAST")
 internal fun Any?.obj() = this as Map<String, Any?>
+@Suppress("UNCHECKED_CAST")
 internal fun Any?.arr() = this as List<Any?>
 internal fun Any?.str() = this as String
 internal fun Any?.int() = (this as JsonNumber).text.toInt()
