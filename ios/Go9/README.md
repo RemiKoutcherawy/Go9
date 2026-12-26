@@ -9,8 +9,7 @@ Tout se passe sur l'appareil, sans connexion.
 https://apps.apple.com/app/id6849912964
 
 ## Assistance
-Une question ou un problème ? Écrivez à remi.koutcherawy@gmail.com
-ou ouvrez un [ticket sur GitHub](https://github.com/RemiKoutcherawy/Go9/issues).
+Une question ou un problème ? Ouvrez un [ticket sur GitHub](https://github.com/RemiKoutcherawy/Go9/issues).
 
 Go9 ne collecte aucune donnée : voir la [politique de confidentialité](CONFIDENTIALITE.md).
 
