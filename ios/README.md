@@ -6,11 +6,11 @@ Interface en français et en anglais.
 Le handicap s'ajuste après chaque partie : il baisse si vous gagnez et monte si vous perdez.
 Tout se passe sur l'appareil, sans connexion.
 
-## Disponible sur l'App Store
-https://apps.apple.com/app/id6849912964
+## App Store
+En cours de révision par Apple. Lien, actif après publication : https://apps.apple.com/app/id6849912964
 
 ## Assistance
-Une question ou un problème ? Ouvrez un [ticket sur GitHub](https://github.com/RemiKoutcherawy/Go9/issues).
+Une question ou un problème ? Ouvrez une [Pull request](https://github.com/RemiKoutcherawy/Go9/pulls).
 
 Go9 ne collecte aucune donnée : voir la [politique de confidentialité](CONFIDENTIALITE.md).
 
@@ -21,7 +21,7 @@ Go9 ne collecte aucune donnée : voir la [politique de confidentialité](CONFIDE
   (l'ordinateur reçoit alors 0 à 4 pierres). Cette échelle est propre à l'app.
 - **Force de l'ordinateur** réglable dans les options : Facile (par défaut), Moyen ou Fort,
   indépendamment du niveau.
-- **Score estimé** en option pendant la partie, komi compris : « Score : Noir 12,5, Blanc 9. »
+- **Score estimé** en option pendant la partie, komi compris : « Score : Noir 9,0, Blanc 12,5. »
 - **Conseil** : propose un coup, avec sa motivation et vos chances estimées.
 - **Annuler** : revient à votre coup précédent, pendant la partie.
 - **Passer**, **Abandon** et **Partie suivante**.

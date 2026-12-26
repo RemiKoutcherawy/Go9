@@ -15,3 +15,18 @@ build/
 # Swift Package Manager
 .build/
 .swiftpm/
+
+# IDE JetBrains
+.idea/
+
+# Caches Gradle et Kotlin créés dans le dépôt
+/caches/
+/android/.kotlin/
+/android/.tmp/
+/android/android/
+/android/caches/
+/android/daemon/
+/android/kotlin-profile/
+/android/native/
+/android/workers/
+/android/wrapper/

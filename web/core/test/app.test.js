@@ -10,7 +10,7 @@ const load = async (saved, tag, key = KEY, language = "fr-FR", worker = undefine
   Object.defineProperty(globalThis, "navigator", { configurable: true, value: { language } });
   Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) } });
   globalThis.Worker = worker;
-  await import(`../../web/app.js?${tag}`);
+  await import(`../../app.js?${tag}`);
   return { els, state: () => JSON.parse(store.get(KEY)), game: () => JSON.parse(store.get(KEY)).game };
 };
 const until = async cond => {

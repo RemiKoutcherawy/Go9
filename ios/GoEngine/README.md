@@ -1,6 +1,6 @@
 # GoEngine — Port Swift du moteur de Go 9x9
 
-Port fidèle de `../../web/core/engine.js` (737 lignes, JS pur, déterministe) en Swift.
+Port fidèle de `../../web/core/engine.js` (740 lignes, JS pur, déterministe) en Swift.
 Aucune dépendance externe, tout tourne sur l'appareil.
 
 ## Structure
@@ -78,12 +78,14 @@ swift test -c release   # mode release (recommandé, ~6s pour tous les tests)
 
 ## Régénérer les fichiers de référence
 
+Depuis la racine du dépôt (met à jour les copies iOS et Android) :
+
 ```bash
 # Tables Zobrist et RNG
-deno run --allow-write --allow-read core/test/parity_dump.js
+deno run --allow-write --allow-read web/core/test/parity_dump.js
 
 # 20 parties de parité (utilise setClock(() => 0) pour le déterminisme)
-deno run --allow-write --allow-read core/test/parity_games.js
+deno run --allow-write --allow-read web/core/test/parity_games.js
 ```
 
 ## Écarts assumés par rapport au JS

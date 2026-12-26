@@ -1,14 +1,15 @@
-// Génère 20 parties complètes avec le moteur JS pour le test de parité Swift.
-// Usage : deno run --allow-write --allow-read core/test/parity_games.js
+// Génère 20 parties complètes avec le moteur JS pour le test de parité Swift et Kotlin.
+// Usage : deno run --allow-write --allow-read web/core/test/parity_games.js
 // Sortie : ios/GoEngine/Tests/GoEngineTests/Resources/parity_games.json
+//          android/GoEngine/src/test/resources/parity_games.json
 //
 // Chaque partie est jouée avec answer() à niveau fixe. À chaque tour, le coup
-// produit par le JS est enregistré. Le test Swift rejoue les mêmes positions
-// et vérifie que chaque coup est identique.
+// produit par le JS est enregistré. Les tests Swift et Kotlin rejouent les mêmes
+// positions et vérifient que chaque coup est identique.
 import * as G from "../engine.js";
 
 // Horloge factice : le temps ne s'écoule jamais, la recherche ne s'arrête
-// que sur le nombre de playouts. Garantit le déterminisme JS <-> Swift.
+// que sur le nombre de playouts. Garantit le déterminisme JS <-> Swift et Kotlin.
 G.setClock(() => 0);
 
 const GAMES = 20;
@@ -44,6 +45,8 @@ for (let g = 0; g < GAMES; g++) {
   console.error(`partie ${g + 1}/${GAMES} : seed=${seed} stones=${stones} coups=${moves.length} resign=${resignAt}`);
 }
 
-const outUrl = new URL("../../ios/GoEngine/Tests/GoEngineTests/Resources/parity_games.json", import.meta.url);
-await Deno.writeTextFile(outUrl, JSON.stringify({ games }));
-console.error(`OK : ${games.length} parties écrites dans ${outUrl.pathname}`);
+for (const dir of ["ios/GoEngine/Tests/GoEngineTests/Resources/", "android/GoEngine/src/test/resources/"]) {
+  const outUrl = new URL(`../../../${dir}parity_games.json`, import.meta.url);
+  await Deno.writeTextFile(outUrl, JSON.stringify({ games }));
+  console.error(`OK : ${games.length} parties écrites dans ${outUrl.pathname}`);
+}

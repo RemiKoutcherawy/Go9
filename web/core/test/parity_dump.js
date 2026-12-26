@@ -1,7 +1,8 @@
-// Génère les fichiers de référence pour les tests de parité Swift.
-// Usage : deno run --allow-write core/test/parity_dump.js
+// Génère les fichiers de référence pour les tests de parité Swift et Kotlin.
+// Usage : deno run --allow-write --allow-read web/core/test/parity_dump.js
 // Sortie : ios/GoEngine/Tests/GoEngineTests/Resources/zob_reference.json
 //          ios/GoEngine/Tests/GoEngineTests/Resources/rng_reference.json
+//          et les mêmes fichiers dans android/GoEngine/src/test/resources/
 import * as G from "../engine.js";
 
 // --- Table Zobrist ---
@@ -16,13 +17,12 @@ const ZOB = new Int32Array(SIZE * 3);
   }
 }
 
-const outDir = new URL("../../ios/GoEngine/Tests/GoEngineTests/Resources/", import.meta.url);
-await Deno.mkdir(outDir, { recursive: true });
+const outDirs = ["ios/GoEngine/Tests/GoEngineTests/Resources/", "android/GoEngine/src/test/resources/"].map(dir => new URL(`../../../${dir}`, import.meta.url));
+const write = async (name, data) => {
+  for (const dir of outDirs) await Deno.writeTextFile(new URL(name, dir), JSON.stringify(data));
+};
 
-await Deno.writeTextFile(
-  new URL("zob_reference.json", outDir),
-  JSON.stringify(Array.from(ZOB))
-);
+await write("zob_reference.json", Array.from(ZOB));
 console.log(`zob_reference.json : ${ZOB.length} entrées`);
 
 // --- Séquences RNG ---
@@ -34,8 +34,5 @@ const sequences = seeds.map(seed => {
   return seq;
 });
 
-await Deno.writeTextFile(
-  new URL("rng_reference.json", outDir),
-  JSON.stringify({ seeds, sequences })
-);
+await write("rng_reference.json", { seeds, sequences });
 console.log(`rng_reference.json : ${seeds.length} graines x 20 appels`);

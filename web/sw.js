@@ -1,5 +1,5 @@
 const CACHE = "go9", PATIENCE = 2000;
-const FILES = ["./", "index.html", "app.js", "i18n.js", "worker.js", "../core/engine.js", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
+const FILES = ["./", "index.html", "app.js", "i18n.js", "worker.js", "core/engine.js", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
 const keep = async (request, response) => {
   if (response.ok) await (await caches.open(CACHE)).put(request, response.clone());
   return response;
