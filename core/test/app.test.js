@@ -1,13 +1,15 @@
 import { assert, assertEquals } from "@std/assert";
 import * as G from "../engine.js";
+import { TEXTS } from "../../web/i18n.js";
 const KEY = "go9.v3";
 // DOM minimal : de quoi exécuter app.js sans navigateur, donc sans worker.
-const load = async (saved, tag, key = KEY) => {
+const load = async (saved, tag, key = KEY, language = "fr-FR", worker = undefined) => {
   const els = {}, store = new Map([[key, JSON.stringify(saved)]]);
-  const element = () => ({ textContent: "", innerHTML: "", addEventListener(type, f) { if (type === "close") this.onClose = f; }, setAttribute() {}, showModal() {}, close() {} });
-  globalThis.document = { getElementById: id => els[id] ??= element(), addEventListener() {}, activeElement: null };
+  const element = () => ({ textContent: "", innerHTML: "", addEventListener(type, f) { if (type === "close") this.onClose = f; }, setAttribute() {}, dataset: {}, showModal() {}, close() {} });
+  globalThis.document = { getElementById: id => els[id] ??= element(), querySelectorAll: () => [], documentElement: {}, addEventListener() {}, activeElement: null };
+  Object.defineProperty(globalThis, "navigator", { configurable: true, value: { language } });
   Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) } });
-  globalThis.Worker = undefined;
+  globalThis.Worker = worker;
   await import(`../../web/app.js?${tag}`);
   return { els, state: () => JSON.parse(store.get(KEY)), game: () => JSON.parse(store.get(KEY)).game };
 };
@@ -19,7 +21,7 @@ const oldMarks = { dead: {}, score: { territory: { 1: [], 2: [] }, seki: [], bla
 const game = { moves: [G.pt(4, 4), G.pt(2, 2)], human: 1, komi: 6.5, stones: 0, strength: 3, over: false, levelAtStart: 4, marks: oldMarks };
 Deno.test("une ancienne sauvegarde avec pierres mortes se recharge", async () => {
   const { els, game: saved } = await load({ level: 4, showDead: true, showScore: true, game }, "reprise");
-  assert(els.board.innerHTML.includes("url(#gW)"), "goban dessiné");
+  assert(els.stones.innerHTML.includes('href="#sW"'), "goban dessiné");
   await until(() => els.score.textContent.startsWith("Score :"));
   els.bPass.onclick();
   await until(() => !els.bPass.disabled || els.bPass.hidden);
@@ -77,4 +79,37 @@ Deno.test("le worker analyse une partie terminée", async () => {
   assertEquals(sent[0].id, 7);
   assertEquals(sent[0].ownership.length, G.SIZE);
   globalThis.onmessage = null;
+});
+Deno.test("la langue suit le navigateur, puis le choix du joueur", async () => {
+  const { els, state } = await load({ level: 4, game }, "langue", KEY, "en-US");
+  assert(els.level.textContent.includes("you play Black"));
+  assertEquals(els.status.textContent, "Your turn.");
+  els.oLanguage.onchange({ target: { value: "fr" } });
+  assertEquals(els.status.textContent, "À vous de jouer.");
+  assertEquals(state().language, "fr");
+});
+Deno.test("les textes sont complets dans les deux langues", () => {
+  for (const key of Object.keys(TEXTS.fr)) {
+    assert(TEXTS.fr[key] && TEXTS.en[key], key);
+    assertEquals(typeof TEXTS.en[key], typeof TEXTS.fr[key]);
+  }
+  const start = G.levelSetup(0);
+  assertEquals([TEXTS.fr.level(start), TEXTS.en.level(start)], ["12 kyu · vous jouez Noir · 4 pierres de handicap", "12 kyu · you play Black · 4 handicap stones"]);
+  assertEquals([TEXTS.fr.outcome(true, 1.5), TEXTS.en.outcome(false, null)], ["Gagné de 1,5 point.", "Lost by resignation."]);
+  assertEquals([TEXTS.fr.games(2, 1, 1), TEXTS.en.games(1, 0, 0)], ["2 parties jouées, 1 victoire, 1 égalité.", "1 game played, 0 win."]);
+  assertEquals([TEXTS.fr.hintLine(5, "eye", 0.5), TEXTS.en.hintLine(0, "", 0)], ["Conseil : faire un œil. Vos chances : 50 %.", "Hint: pass, no move gains anything."]);
+});
+Deno.test("jouer interrompt l'analyse en cours sans retarder l'ordinateur", async () => {
+  const workers = [];
+  class FakeWorker {
+    constructor() { this.sent = []; workers.push(this); }
+    postMessage(m) { this.sent.push(m); }
+    terminate() { this.stopped = true; }
+  }
+  const { els } = await load({ level: 4, showScore: true, game }, "interruption", KEY, "fr-FR", FakeWorker);
+  const [engine, analyst] = workers;
+  assertEquals(analyst.sent.map(m => m.kind), ["analyse"]);
+  els.bPass.onclick();
+  assert(analyst.stopped, "analyse interrompue");
+  assertEquals(engine.sent.map(m => m.kind), ["genmove"]);
 });

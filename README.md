@@ -15,6 +15,8 @@ deno task serve
 
 Puis ouvrez http://localhost:8080/web/.
 
+L'interface suit la langue du navigateur, français ou anglais, et se change dans les Options. Après une première visite, le jeu fonctionne sans connexion et s'installe sur l'écran d'accueil. En ligne, cela demande une adresse en HTTPS.
+
 ## Tests
 
 ```bash
@@ -45,11 +47,14 @@ Un seul `engine.js`, module ES, sert au navigateur, au worker et aux tests.
 | Fichier | Rôle |
 |---|---|
 | `core/engine.js` | Règles, recherche Monte-Carlo avec RAVE, estimation des territoires, pierres mortes, seki, score japonais, rejeu d'une partie et réponse aux requêtes de l'interface |
-| `web/worker.js` | Exécute le moteur hors du fil principal ; sans worker, `app.js` appelle le même code avec des budgets réduits |
+| `web/worker.js` | Exécute le moteur hors du fil principal : un worker pour les coups, un autre pour l'analyse du score, interrompue dès qu'un coup est joué ; sans worker, `app.js` appelle le même code avec des budgets réduits |
 | `web/app.js` | Interface : goban SVG, boutons, options, statistiques, sauvegarde locale |
-| `index.html` | Page et styles |
+| `web/i18n.js` | Textes de l'interface en français et en anglais |
+| `web/sw.js` | Copie locale des fichiers, pour jouer sans connexion |
+| `web/manifest.webmanifest`, `web/icons/` | Installation sur l'écran d'accueil |
+| `web/index.html` | Page et styles |
 | `core/test/engine.test.js` | Tests du moteur |
-| `core/test/app.test.js` | Tests de la sauvegarde, du rechargement et du worker |
+| `core/test/app.test.js` | Tests de la sauvegarde, du rechargement, des langues et du worker |
 | `core/test/strength.js` | Vitesse et parties de contrôle |
 | `core/test/compare.js` | Comparaison avec et sans couche de connaissances |
 | `deno.json` | Tâches Deno et import de `@std/assert` |
