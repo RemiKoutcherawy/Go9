@@ -10,4 +10,4 @@ Si vous écrivez à l'adresse d'assistance, votre message sert uniquement à vou
 
 Contact : remi.koutcherawy@gmail.com
 
-Dernière mise à jour : 20 décembre 2026.
+Dernière mise à jour : 24 décembre 2026.
