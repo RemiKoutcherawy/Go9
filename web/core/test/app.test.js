@@ -1,6 +1,6 @@
 import { assert, assertEquals } from "@std/assert";
 import * as G from "../engine.js";
-import { TEXTS } from "../../web/i18n.js";
+import { TEXTS } from "../../i18n.js";
 const KEY = "go9.v3";
 // DOM minimal : de quoi exécuter app.js sans navigateur, donc sans worker.
 const load = async (saved, tag, key = KEY, language = "fr-FR", worker = undefined) => {
@@ -74,7 +74,7 @@ Deno.test("le worker analyse une partie terminée", async () => {
   const sent = [];
   globalThis.onmessage = null;
   globalThis.postMessage = m => sent.push(m);
-  await import("../../web/worker.js");
+  await import("../../worker.js");
   globalThis.onmessage({ data: { id: 7, kind: "analyse", moves: [G.pt(4, 4), G.PASS, G.PASS], komi: 6.5, stones: 0, seed: 3 } });
   assertEquals(sent[0].id, 7);
   assertEquals(sent[0].ownership.length, G.SIZE);

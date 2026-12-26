@@ -1,6 +1,6 @@
 # GoEngine — Port Swift du moteur de Go 9x9
 
-Port fidèle de `core/engine.js` (737 lignes, JS pur, déterministe) en Swift.
+Port fidèle de `../../web/core/engine.js` (737 lignes, JS pur, déterministe) en Swift.
 Aucune dépendance externe, tout tourne sur l'appareil.
 
 ## Structure

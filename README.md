@@ -1,49 +1,36 @@
 # Go9
 
-Jeu de Go 9×9 contre l'ordinateur, pour iPhone et iPad.
-Écrit en Swift et UIKit, interface en code, sans dépendance externe.
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://opensource.org/licenses/MIT)
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=RemiKoutcherawy_Go9&metric=alert_status)](https://sonarcloud.io/project/overview?id=RemiKoutcherawy_Go9)
 
-Vous jouez Noir. Le handicap s'ajuste après chaque partie : il baisse si vous gagnez et monte si vous perdez.
-Tout se passe sur l'appareil, sans connexion.
-
-## Fonctions
-
-- **Rang indicatif** de 6 kyu (5 pierres de handicap, komi 0,5) à 1 kyu (partie égale, komi 6,5). Cette échelle est propre à l'app.
-- **Score estimé** pendant la partie, komi compris : +3 veut dire que Noir mène de 3 points.
-- **Suggérer** : propose le coup que l'ordinateur jouerait à votre place.
-- **Annuler** : revient à votre coup précédent, même après un abandon ou la fin de la partie.
-- **Atari** : les pierres qui n'ont plus qu'une liberté sont cerclées de rouge.
-- **Options** : montrer les territoires et les pierres mortes probables.
-
-## Règles
-
-Règles japonaises : territoire et prisonniers, ko simple, suicide interdit.
-Après deux passes, les pierres mortes sont repérées et retirées automatiquement.
+Jeu de Go sur plateau 9×9 contre l'ordinateur, en règles japonaises.
+/web: dans le navigateur
+/ios: App Store
+/android: Google Play
 
 ## Compiler
-
+**/ios**
 1. Ouvrir `Go9.xcodeproj` dans Xcode.
 2. Dans *Signing & Capabilities*, choisir son équipe de développement.
 3. Choisir un simulateur ou un appareil, puis lancer avec ⌘R.
 
-Dans le simulateur, le réseau de neurones tourne sur le processeur seul ; sur un appareil, il peut utiliser le Neural Engine.
+**/android**
+1. Ouvrir android dans Android Studio
+2. Choisir un simulateur ou un appareil
+3. Lancer Run Go9
 
-## Organisation du code
+## Fonctions
 
-| Fichier | Rôle |
-| --- | --- |
-| `GoBoard.swift` | Plateau, règles et décompte |
-| `GoEngine.swift` | Recherche arborescente Monte-Carlo (PUCT), et parties aléatoires en secours |
-| `CoreMLEvaluator.swift` | Entrées et sorties du réseau KataGo |
-| `BoardView.swift` | Dessin du goban et des pierres |
-| `GameViewController.swift` | Écran de jeu |
-| `AboutViewController.swift` | Écran « À propos » |
-| `Go9x9.mlpackage` | Réseau 9×9 converti pour Core ML (environ 50 Mo) |
+- **Passer** : fin de la partie si l'ordinateur passe aussi.
+- **Annuler**: reprendre votre coup.
+- **Abandonner**: abandonner la partie.
+- **Conseil** : propose le coup que l'ordinateur jouerait à votre place.
 
-Les règles et le moteur ne dépendent pas de l'interface.
+- **Options** :
+  - **Score** affiche les territoires 
+  - **Pierres mortes** affiche les pierres mortes probables.
+  - **Niveau** : choisir le niveau de l'ordinateur.
+  - **Langue** : choisir la langue de l'interface.
 
-## Licence du réseau
+- 
 
-Le réseau de neurones vient du projet [KataGo](https://github.com/lightvector/KataGo), de David J. Wu.
-Sa licence est dans [KataGo-LICENSE.txt](Go9/KataGo-LICENSE.txt) et doit accompagner toute copie du réseau.
-Go9 n'est pas affilié à KataGo.

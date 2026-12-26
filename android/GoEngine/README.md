@@ -1,6 +1,6 @@
 # GoEngine Kotlin
 
-Module Kotlin/JVM pur, sans dépendance runtime, transcrivant `core/engine.js`.
+Module Kotlin/JVM pur, sans dépendance runtime, transcrivant `../../web/core/engine.js`.
 
 ```kotlin
 val request = AnswerRequest(

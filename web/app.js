@@ -1,4 +1,4 @@
-import * as G from "../core/engine.js";
+import * as G from "./core/engine.js";
 import { TEXTS, pickLanguage } from "./i18n.js";
 {
   const byId = id => document.getElementById(id);

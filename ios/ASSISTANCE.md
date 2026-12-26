@@ -23,6 +23,6 @@ La partie en cours, le niveau, la force de l'ordinateur, la langue, les options 
 
 Si vous écrivez à l'adresse d'assistance, votre message sert uniquement à vous répondre.
 
-Le texte complet est dans la [politique de confidentialité](../CONFIDENTIALITE.md).
+Le texte complet est dans la [politique de confidentialité](./CONFIDENTIALITE.md).
 
 Dernière mise à jour : 24 décembre 2026.
