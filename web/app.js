@@ -252,8 +252,8 @@ import { TEXTS, pickLanguage } from "./i18n.js";
   // Fermer la fenêtre du score sans contester (Échap compris) vaut acceptation.
   ui.dScore.addEventListener("close", () => {
     if (!S.scoring || S.over) return;
-    const margin = S.scoring.score.margin;
-    finish(margin === 0 ? 0 : margin > 0 ? 1 : 2, false);
+    const margin = S.scoring.score.margin, leader = margin > 0 ? G.BLACK : G.WHITE;
+    finish(margin === 0 ? 0 : leader, false);
   });
   ui.sAccept.onclick = () => ui.dScore.close();
   ui.sDispute.onclick = () => {
@@ -281,7 +281,8 @@ import { TEXTS, pickLanguage } from "./i18n.js";
     const won = !tie && winner === S.human;
     const before = prefs.level;
     S.over = true;
-    S.result = tie ? "0" : `${winner === 1 ? "B" : "W"}+${byResign ? "R" : ""}`;
+    const color = winner === G.BLACK ? "B" : "W", suffix = byResign ? "R" : "";
+    S.result = tie ? "0" : `${color}+${suffix}`;
     prefs.stats = [...(prefs.stats || []), { won, tie, kyu: setupOf(before).kyu, strength: S.strength }];
     if (!tie) prefs.level = Math.max(G.LEVEL_FLOOR, Math.min(G.LEVEL_CEIL, prefs.level + (won ? 1 : -1)));
     S.outcome = { winner, margin: byResign ? null : Math.abs(S.scoring.score.margin), completed: won && before === G.LEVEL_CEIL };
@@ -433,7 +434,7 @@ import { TEXTS, pickLanguage } from "./i18n.js";
     if (g && Array.isArray(g.moves) && !g.over) {
       S = { ...fresh(), ...g, scoring: null, marks: null, hint: 0, over: false, levelAtStart: g.levelAtStart ?? prefs.level };
       afterMove();
-    } else if (g && g.over) {
+    } else if (g?.over) {
       S = { ...fresh(), ...g, scoring: null, marks: null, over: true, levelAtStart: g.levelAtStart ?? prefs.level };
       render();
       statusLine(() => resultLine(S));
