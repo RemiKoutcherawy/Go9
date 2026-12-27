@@ -87,7 +87,7 @@ struct ScoringInfo {
 
 /// Préférences persistées, miroir de prefs dans web/app.js.
 struct GamePrefs: Codable {
-    var level: Int = LEVEL_START
+    var level: Int = startLevel
     var force: Int = 0
     var language: Language = .french
     var showScore: Bool = false

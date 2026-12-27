@@ -119,7 +119,7 @@ final class ParityTests: XCTestCase {
     // MARK: - Helper pour afficher les coordonnées dans les messages d'erreur
 
     private func coord(_ p: Int) -> String {
-        if p == PASS { return "PASS" }
+        if p == passMove { return "PASS" }
         let cols = "ABCDEFGHJ"
         let x = px(p)
         let y = py(p)

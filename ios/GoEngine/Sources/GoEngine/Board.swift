@@ -3,9 +3,9 @@
 // copie déjà toutes les propriétés (y compris le tableau c qui est un value type).
 
 public struct Board {
-    public var c = [UInt8](repeating: EDGE, count: SIZE)
+    public var c = [UInt8](repeating: edgeCell, count: cellCount)
     public var ko = 0
-    public var turn: UInt8 = BLACK
+    public var turn: UInt8 = blackStone
     public var caps = [0, 0, 0]
     public var hash: Int32 = 0
     public var last = 0
@@ -14,8 +14,8 @@ public struct Board {
     public var moves = 0
 
     public init() {
-        for p in POINTS {
-            c[p] = EMPTY
+        for p in boardPoints {
+            c[p] = emptyCell
         }
     }
 
@@ -42,13 +42,13 @@ public struct Board {
 // --- Conversion coordonnées <-> index de point ---
 
 public func pt(_ x: Int, _ y: Int) -> Int {
-    return (y + 1) * W + x + 1
+    return (y + 1) * rowStride + x + 1
 }
 
 public func px(_ p: Int) -> Int {
-    return p % W - 1
+    return p % rowStride - 1
 }
 
 public func py(_ p: Int) -> Int {
-    return p / W - 1
+    return p / rowStride - 1
 }

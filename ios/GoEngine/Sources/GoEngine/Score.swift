@@ -18,11 +18,11 @@ public struct TerritoryResult {
     public let seki: [Int]
 }
 
-// MARK: - OWNED
+// MARK: - ownedThreshold
 
 /// Seuil au-delà duquel un point d'une région ouverte est compté à celui
 /// que les simulations lui donnent.
-public let OWNED = 0.3
+public let ownedThreshold = 0.3
 
 // MARK: - territoryScore
 
@@ -40,15 +40,15 @@ public func territoryScore(_ board: Board, _ dead: Set<Int>, _ komi: Double, _ o
     // Retirer les pierres mortes, les compter comme prisonniers de l'adversaire
     for p in dead {
         prisoners[Int(3 - c[p])] += 1
-        c[p] = EMPTY
+        c[p] = emptyCell
     }
 
     let seki = sekiStones(c)
-    var seen = [UInt8](repeating: 0, count: SIZE)
+    var seen = [UInt8](repeating: 0, count: cellCount)
     var region: [Int] = []
 
-    for p in POINTS {
-        if c[p] != EMPTY || seen[p] != 0 { continue }
+    for p in boardPoints {
+        if c[p] != emptyCell || seen[p] != 0 { continue }
         region.removeAll()
         var touch: UInt8 = 0
         var inSeki = false
@@ -57,25 +57,25 @@ public func territoryScore(_ board: Board, _ dead: Set<Int>, _ komi: Double, _ o
         while !st.isEmpty {
             let q = st.removeLast()
             region.append(q)
-            for d in DIRS {
+            for d in orthogonalSteps {
                 let r = q + d
                 let v = c[r]
-                if v == EMPTY && seen[r] == 0 {
+                if v == emptyCell && seen[r] == 0 {
                     seen[r] = 1
                     st.append(r)
-                } else if v == BLACK || v == WHITE {
+                } else if v == blackStone || v == whiteStone {
                     touch |= v
                     if seki.contains(r) { inSeki = true }
                 }
             }
         }
         if inSeki { continue }
-        if touch == BLACK || touch == WHITE {
+        if touch == blackStone || touch == whiteStone {
             terr[touch]!.append(contentsOf: region)
         } else if let ownership = ownership {
             for q in region {
-                if ownership[q] >= OWNED { terr[BLACK]!.append(q) }
-                else if ownership[q] <= -OWNED { terr[WHITE]!.append(q) }
+                if ownership[q] >= ownedThreshold { terr[blackStone]!.append(q) }
+                else if ownership[q] <= -ownedThreshold { terr[whiteStone]!.append(q) }
             }
         }
     }

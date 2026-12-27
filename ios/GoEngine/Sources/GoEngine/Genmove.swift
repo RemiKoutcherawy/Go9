@@ -14,7 +14,7 @@ public struct Strength: Sendable {
     public let blunder: Double
 }
 
-public let STRENGTHS = [
+public let engineStrengths = [
     Strength(playouts: 300, temp: 2, blunder: 0.24),
     Strength(playouts: 500, temp: 1.2, blunder: 0.12),
     Strength(playouts: 800, temp: 0.6, blunder: 0.04),
@@ -25,17 +25,17 @@ public let STRENGTHS = [
     Strength(playouts: 50000, temp: 0, blunder: 0)
 ]
 
-public let MOVE_TIME = 5000.0
+public let moveTimeLimit = 5000.0
 
 public func strengthOf(_ i: Int) -> Strength {
-    return STRENGTHS[max(0, min(STRENGTHS.count - 1, i))]
+    return engineStrengths[max(0, min(engineStrengths.count - 1, i))]
 }
 
 // MARK: - Constantes d'abandon
 
-public let RESIGN_MOVES = 30
-public let RESIGN_WINRATE = 0.2
-public let RESIGN_MARGIN = 10.0
+public let resignMinMoves = 30
+public let resignMaxWinrate = 0.2
+public let resignMinMargin = 10.0
 
 // MARK: - GenmoveOptions / GenmoveResult
 
@@ -72,7 +72,7 @@ func urgentReply(_ board: Board, _ ownership: [Float]) -> Int {
     let settled = { (p: Int) -> Bool in abs(ownership[p]) > 0.9 }
 
     // Capturer les pierres adverses en atari
-    for p in POINTS {
+    for p in boardPoints {
         if board.c[p] != opp || settled(p) { continue }
         let libs = countLibs(board, p, 2)
         if libs.count != 1 { continue }
@@ -80,7 +80,7 @@ func urgentReply(_ board: Board, _ ownership: [Float]) -> Int {
         if wouldBeLegal(board, lib, col) { return lib }
     }
     // Sauver nos propres pierres en atari
-    for p in POINTS {
+    for p in boardPoints {
         if board.c[p] != col || settled(p) { continue }
         let libs = countLibs(board, p, 2)
         if libs.count != 1 { continue }
@@ -89,7 +89,7 @@ func urgentReply(_ board: Board, _ ownership: [Float]) -> Int {
         // Ou capturer les pierres adverses qui mettent notre groupe en atari
         let g = groupOf(board, p)
         for s in g.stones {
-            for d in DIRS {
+            for d in orthogonalSteps {
                 let q = s + d
                 if board.c[q] != opp { continue }
                 let near = countLibs(board, q, 2)
@@ -119,7 +119,7 @@ func safeUrgent(_ board: Board, _ history: Set<Int32>?) -> Int {
         return !play(&scratch, p) || history.contains(scratch.hash)
     }
 
-    for p in POINTS {
+    for p in boardPoints {
         if board.c[p] != opp { continue }
         let libs = countLibs(board, p, 2)
         if libs.count != 1 { continue }
@@ -142,13 +142,13 @@ func safeUrgent(_ board: Board, _ history: Set<Int32>?) -> Int {
 /// abandon si la partie est perdue, temperature pour les niveaux faibles,
 /// et blunder (coup au hasard).
 public func genmove(_ board: Board, _ opts: GenmoveOptions) -> GenmoveResult {
-    let strength = strengthOf(opts.level ?? STRENGTHS.count - 1)
+    let strength = strengthOf(opts.level ?? engineStrengths.count - 1)
     let rng = makeRng((opts.seed ?? 7) ^ 0x5bd1e995)
 
     let searchOpts = SearchOptions(
         komi: opts.komi ?? 0,
         playouts: opts.playouts ?? strength.playouts,
-        timeMs: opts.timeMs ?? MOVE_TIME,
+        timeMs: opts.timeMs ?? moveTimeLimit,
         seed: opts.seed ?? 12345,
         history: opts.history,
         knowledge: opts.knowledge ?? true
@@ -156,7 +156,7 @@ public func genmove(_ board: Board, _ opts: GenmoveOptions) -> GenmoveResult {
     let res = search(board, searchOpts)
 
     let col = board.turn
-    let sign: Double = col == BLACK ? 1 : -1
+    let sign: Double = col == blackStone ? 1 : -1
     let root = res.nodes[res.rootIndex]
     let rootChildren = root.children ?? []
 
@@ -173,8 +173,8 @@ public func genmove(_ board: Board, _ opts: GenmoveOptions) -> GenmoveResult {
         }
         .map { $0.element }
 
-    let passNode = rootChildren.first { res.nodes[$0].move == PASS }
-    let moves = kids.filter { res.nodes[$0].move != PASS }
+    let passNode = rootChildren.first { res.nodes[$0].move == passMove }
+    let moves = kids.filter { res.nodes[$0].move != passMove }
 
     let winrate: (Int?) -> Double = { idx in
         guard let idx = idx else { return 0 }
@@ -201,19 +201,19 @@ public func genmove(_ board: Board, _ opts: GenmoveOptions) -> GenmoveResult {
     }
 
     if moves.isEmpty {
-        return makeResult(move: PASS)
+        return makeResult(move: passMove)
     }
 
     var best = moves[0]
     let settled = { (p: Int) -> Bool in abs(res.ownership[p]) > 0.9 }
     let ownScore = estimateScore(board, ownershipDouble, opts.komi ?? 0) * sign
 
-    let empties = POINTS.filter { board.c[$0] == EMPTY }
+    let empties = boardPoints.filter { board.c[$0] == emptyCell }
     let settledCount = empties.filter { abs(res.ownership[$0]) > 0.7 }.count
     let settledRatio = Double(settledCount) / Double(max(1, empties.count))
 
     // Après une passe adverse : répondre aux urgences ou passer
-    if board.last == PASS && board.passes == 1 {
+    if board.last == passMove && board.passes == 1 {
         let urg = urgentReply(board, res.ownership)
         if urg != 0 {
             return makeResult(move: urg)
@@ -222,17 +222,17 @@ public func genmove(_ board: Board, _ opts: GenmoveOptions) -> GenmoveResult {
             var bl = false
             var wh = false
             for i in 0..<4 {
-                let v = board.c[p + DIRS[i]]
-                if v == BLACK { bl = true }
-                else if v == WHITE { wh = true }
+                let v = board.c[p + orthogonalSteps[i]]
+                if v == blackStone { bl = true }
+                else if v == whiteStone { wh = true }
             }
             return bl && wh
         }
-        let contested = POINTS.contains { p in
-            board.c[p] == EMPTY && !isEyeish(board, p, col) && !dame(p) && abs(res.ownership[p]) < 0.6
+        let contested = boardPoints.contains { p in
+            board.c[p] == emptyCell && !isEyeish(board, p, col) && !dame(p) && abs(res.ownership[p]) < 0.6
         }
         if !contested || settledRatio > 0.7 {
-            return makeResult(move: PASS)
+            return makeResult(move: passMove)
         }
     }
 
@@ -242,15 +242,15 @@ public func genmove(_ board: Board, _ opts: GenmoveOptions) -> GenmoveResult {
        board.moves > 16,
        settled(res.nodes[best].move),
        winrate(passIdx) >= winrate(best) - 0.05 {
-        return makeResult(move: PASS)
+        return makeResult(move: passMove)
     }
 
     // Abandon si la recherche et le score estimé donnent la partie perdue
     if opts.resign != false,
-       board.moves >= RESIGN_MOVES,
-       rootWin < RESIGN_WINRATE,
-       ownScore <= -RESIGN_MARGIN {
-        return makeResult(move: PASS, resign: true)
+       board.moves >= resignMinMoves,
+       rootWin < resignMaxWinrate,
+       ownScore <= -resignMinMargin {
+        return makeResult(move: passMove, resign: true)
     }
 
     // Aux niveaux avec hasard, une capture évidente reste jouée

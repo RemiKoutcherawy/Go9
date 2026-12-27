@@ -169,7 +169,7 @@ enum L10n {
     /// Label de niveau localisé, construit à partir des valeurs numériques
     /// de LevelSetup (le moteur retourne un label en français).
     static func levelLabel(setup: LevelSetup) -> String {
-        let colorName = setup.human == BLACK ? black : white
+        let colorName = setup.human == blackStone ? black : white
         if current == .french {
             let handicap = setup.stones > 0
                 ? " · \(setup.stones) pierre\(setup.stones > 1 ? "s" : "") de handicap"
@@ -184,13 +184,13 @@ enum L10n {
 
     /// Label de force localisé (le moteur retourne "Facile"/"Moyen"/"Fort").
     static func forceLabel(at index: Int) -> String {
-        guard FORCES.indices.contains(index) else { return "" }
-        if current == .french { return FORCES[index].label }
+        guard forceChoices.indices.contains(index) else { return "" }
+        if current == .french { return forceChoices[index].label }
         let en = ["Easy", "Medium", "Strong"]
-        return en.indices.contains(index) ? en[index] : FORCES[index].label
+        return en.indices.contains(index) ? en[index] : forceChoices[index].label
     }
 
     static var forceLabels: [String] {
-        FORCES.indices.map { forceLabel(at: $0) }
+        forceChoices.indices.map { forceLabel(at: $0) }
     }
 }

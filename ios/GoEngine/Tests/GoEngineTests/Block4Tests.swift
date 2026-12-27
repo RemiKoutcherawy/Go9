@@ -21,10 +21,10 @@ final class Block4Tests: XCTestCase {
     /// (la partie placeHandicap est dans Block1Tests.testPlaceHandicap)
     func testLevelSetup() {
         let path: [(kyu: Int, human: UInt8, stones: Int)] = [
-            (12, BLACK, 4), (11, BLACK, 3), (10, BLACK, 2), (9, BLACK, 1), (8, BLACK, 0),
-            (7, WHITE, 0), (6, WHITE, 1), (5, WHITE, 2), (4, WHITE, 3), (3, WHITE, 4)
+            (12, blackStone, 4), (11, blackStone, 3), (10, blackStone, 2), (9, blackStone, 1), (8, blackStone, 0),
+            (7, whiteStone, 0), (6, whiteStone, 1), (5, whiteStone, 2), (4, whiteStone, 3), (3, whiteStone, 4)
         ]
-        XCTAssertEqual(LEVEL_CEIL - LEVEL_FLOOR + 1, path.count)
+        XCTAssertEqual(maxLevel - minLevel + 1, path.count)
         for (i, e) in path.enumerated() {
             let s = levelSetup(i)
             XCTAssertEqual(s.level, i)
@@ -32,19 +32,19 @@ final class Block4Tests: XCTestCase {
             XCTAssertEqual(s.human, e.human)
             XCTAssertEqual(s.stones, e.stones)
             XCTAssertEqual(s.komi, e.stones > 0 ? 0.5 : 6.5)
-            XCTAssertEqual(replay([], e.stones).0.turn, e.stones >= 2 ? WHITE : BLACK)
+            XCTAssertEqual(replay([], e.stones).0.turn, e.stones >= 2 ? whiteStone : blackStone)
         }
-        XCTAssertEqual(levelSetup(LEVEL_START).kyu, 12)
+        XCTAssertEqual(levelSetup(startLevel).kyu, 12)
         XCTAssertEqual(levelSetup(0).label, "12 kyu · vous jouez Noir · 4 pierres de handicap")
         XCTAssertEqual(levelSetup(5).label, "7 kyu · vous jouez Blanc")
         XCTAssertEqual(levelSetup(6).label, "6 kyu · vous jouez Blanc · 1 pierre de handicap")
-        XCTAssertEqual(levelSetup(99).level, LEVEL_CEIL)
-        XCTAssertEqual(levelSetup(-1).level, LEVEL_FLOOR)
-        for f in FORCES { XCTAssertTrue(STRENGTHS.indices.contains(f.strength), f.label) }
+        XCTAssertEqual(levelSetup(99).level, maxLevel)
+        XCTAssertEqual(levelSetup(-1).level, minLevel)
+        for f in forceChoices { XCTAssertTrue(engineStrengths.indices.contains(f.strength), f.label) }
 
         // Les forces sont strictement croissantes en playouts
-        for i in 1..<STRENGTHS.count {
-            XCTAssertGreaterThan(STRENGTHS[i].playouts, STRENGTHS[i - 1].playouts)
+        for i in 1..<engineStrengths.count {
+            XCTAssertGreaterThan(engineStrengths[i].playouts, engineStrengths[i - 1].playouts)
         }
     }
 
@@ -63,7 +63,7 @@ final class Block4Tests: XCTestCase {
             XCTFail("answer(analyse) devrait retourner .analyse")
             return
         }
-        XCTAssertEqual(ownership.count, SIZE)
+        XCTAssertEqual(ownership.count, cellCount)
     }
 
     /// Vérifie que answer("hint") retourne un coup légal sans abandon.
@@ -80,7 +80,7 @@ final class Block4Tests: XCTestCase {
             return
         }
         XCTAssertTrue(genmoveResult.resign != true, "le conseil n'abandonne jamais")
-        XCTAssertEqual(genmoveResult.ownership.count, SIZE)
+        XCTAssertEqual(genmoveResult.ownership.count, cellCount)
     }
 
     /// Vérifie que answer() (coup normal) retourne un coup légal.
@@ -97,10 +97,10 @@ final class Block4Tests: XCTestCase {
             XCTFail("answer(move) devrait retourner .move")
             return
         }
-        // Le coup doit être légal ou PASS
+        // Le coup doit être légal ou passMove
         let (b, _) = replay(req.moves, 0)
         XCTAssertTrue(
-            genmoveResult.move == PASS || wouldBeLegal(b, genmoveResult.move, b.turn),
+            genmoveResult.move == passMove || wouldBeLegal(b, genmoveResult.move, b.turn),
             "le coup doit être légal"
         )
     }
@@ -122,9 +122,9 @@ final class Block4Tests: XCTestCase {
         }
         // Avec 5 pierres de handicap, c'est aux blancs de jouer
         let (b, _) = replay([], 5)
-        XCTAssertEqual(b.turn, WHITE)
+        XCTAssertEqual(b.turn, whiteStone)
         XCTAssertTrue(
-            genmoveResult.move == PASS || wouldBeLegal(b, genmoveResult.move, b.turn),
+            genmoveResult.move == passMove || wouldBeLegal(b, genmoveResult.move, b.turn),
             "le coup doit être légal pour les blancs"
         )
     }

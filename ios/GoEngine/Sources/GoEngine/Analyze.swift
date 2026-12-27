@@ -71,12 +71,12 @@ public struct SuggestResult {
 public func analyze(_ b: Board) -> Analysis {
     let c = b.c
     var chains: [Chain] = []
-    var cid = [Int16](repeating: -1, count: SIZE)
+    var cid = [Int16](repeating: -1, count: cellCount)
 
     // 1. Identifier les chaînes (groupes de pierres)
-    for p in POINTS {
+    for p in boardPoints {
         let v = c[p]
-        if (v != BLACK && v != WHITE) || cid[p] >= 0 { continue }
+        if (v != blackStone && v != whiteStone) || cid[p] >= 0 { continue }
         let g = groupOf(b, p)
         let id = chains.count
         for s in g.stones { cid[s] = Int16(id) }
@@ -115,7 +115,7 @@ public func analyze(_ b: Board) -> Analysis {
     var shared: [Int: Set<Int>] = [:]
     for g in chains {
         for l in g.libs {
-            for d in DIRS {
+            for d in orthogonalSteps {
                 let j = Int(cid[l + d])
                 if j > g.id && chains[j].color == g.color {
                     let k = g.id * 1000 + j
@@ -132,23 +132,23 @@ public func analyze(_ b: Board) -> Analysis {
     }
 
     // 3b. Connexions diagonales et sauts de deux points
-    for p in POINTS {
+    for p in boardPoints {
         let v = c[p]
-        if v != BLACK && v != WHITE { continue }
+        if v != blackStone && v != whiteStone { continue }
         // Diagonales
         for i in 0..<4 {
-            let q = p + DIAG[i]
+            let q = p + diagonalSteps[i]
             if c[q] == v && cid[q] != cid[p]
-                && c[p + CROSS[i].0] != 3 - v && c[p + CROSS[i].1] != 3 - v {
+                && c[p + crossSteps[i].0] != 3 - v && c[p + crossSteps[i].1] != 3 - v {
                 union(Int(cid[p]), Int(cid[q]))
             }
         }
         // Sauts de deux points (connexion en "cavalier" le long d'une ligne)
-        for d in DIRS {
+        for d in orthogonalSteps {
             let m = p + d
             let q = p + 2 * d
-            if q < 0 || q >= SIZE || c[m] != EMPTY || c[q] != v || cid[q] == cid[p] { continue }
-            let side = (d == 1 || d == -1) ? W : 1
+            if q < 0 || q >= cellCount || c[m] != emptyCell || c[q] != v || cid[q] == cid[p] { continue }
+            let side = (d == 1 || d == -1) ? rowStride : 1
             if c[m + side] != 3 - v || c[m - side] != 3 - v {
                 union(Int(cid[p]), Int(cid[q]))
             }
@@ -156,7 +156,7 @@ public func analyze(_ b: Board) -> Analysis {
     }
 
     // 4. Marquer les pierres mortes
-    var deadMark = [UInt8](repeating: 0, count: SIZE)
+    var deadMark = [UInt8](repeating: 0, count: cellCount)
     for g in chains {
         if g.tac.status == "dead" {
             for s in g.stones { deadMark[s] = 1 }
@@ -165,9 +165,9 @@ public func analyze(_ b: Board) -> Analysis {
 
     // 5. Identifier les régions (points vides + pierres mortes connectées)
     var regions: [Region] = []
-    var rid = [Int16](repeating: -1, count: SIZE)
-    for p in POINTS {
-        if (c[p] != EMPTY && deadMark[p] == 0) || rid[p] >= 0 { continue }
+    var rid = [Int16](repeating: -1, count: cellCount)
+    for p in boardPoints {
+        if (c[p] != emptyCell && deadMark[p] == 0) || rid[p] >= 0 { continue }
         var pts: [Int] = []
         var st = [p]
         var border = Set<Int>()
@@ -177,11 +177,11 @@ public func analyze(_ b: Board) -> Analysis {
         while !st.isEmpty {
             let q = st.removeLast()
             pts.append(q)
-            for d in DIRS {
+            for d in orthogonalSteps {
                 let r = q + d
                 let v = c[r]
-                if v == EDGE || rid[r] >= 0 { continue }
-                if v == EMPTY || deadMark[r] != 0 {
+                if v == edgeCell || rid[r] >= 0 { continue }
+                if v == emptyCell || deadMark[r] != 0 {
                     rid[r] = Int16(id)
                     st.append(r)
                 } else {
@@ -190,13 +190,13 @@ public func analyze(_ b: Board) -> Analysis {
                 }
             }
         }
-        let empties = pts.filter { c[$0] == EMPTY }
+        let empties = pts.filter { c[$0] == emptyCell }
         regions.append(Region(pts: empties, all: pts, touch: touch, border: Array(border)))
     }
 
     // 6. Unir les chaînes bordant une petite région monochrome
     for r in regions {
-        if (r.touch == BLACK || r.touch == WHITE) && r.all.count <= 12 && r.border.count > 1 {
+        if (r.touch == blackStone || r.touch == whiteStone) && r.all.count <= 12 && r.border.count > 1 {
             for j in r.border {
                 union(r.border[0], j)
             }
@@ -204,13 +204,13 @@ public func analyze(_ b: Board) -> Analysis {
     }
 
     // 7. Calculer l'influence (distance de Manhattan <= 3)
-    var inf = [Float](repeating: 0, count: SIZE)
+    var inf = [Float](repeating: 0, count: cellCount)
     let w: [Float] = [4, 3, 2, 1]
-    for p in POINTS {
+    for p in boardPoints {
         let v = c[p]
-        if (v != BLACK && v != WHITE) || deadMark[p] != 0 { continue }
-        let s: Float = v == BLACK ? 1 : -1
-        for q in POINTS {
+        if (v != blackStone && v != whiteStone) || deadMark[p] != 0 { continue }
+        let s: Float = v == blackStone ? 1 : -1
+        for q in boardPoints {
             let d = abs(px(p) - px(q)) + abs(py(p) - py(q))
             if d <= 3 {
                 inf[q] += s * w[d]
@@ -221,8 +221,8 @@ public func analyze(_ b: Board) -> Analysis {
     // 8. Construire les armées à partir de l'union-find
     var armies: [Army] = []
     var aidOf: [Int: Int] = [:]
-    var aid = [Int16](repeating: -1, count: SIZE)
-    let benson: [Set<Int>?] = [nil, bensonAlive(b, BLACK), bensonAlive(b, WHITE)]
+    var aid = [Int16](repeating: -1, count: cellCount)
+    let benson: [Set<Int>?] = [nil, bensonAlive(b, blackStone), bensonAlive(b, whiteStone)]
 
     for g in chains {
         let r = find(g.id)
@@ -254,13 +254,13 @@ public func analyze(_ b: Board) -> Analysis {
         if n == 0 { return r.all.count >= 3 ? 1 : 0.5 }
         if n == 1 { return r.all.count == 1 && !isEyeish(b, r.pts[0], col) ? 0 : 1 }
         if n <= 3 { return 1 }
-        if n == 4 && r.all.allSatisfy({ q in DIRS.filter({ d in inR.contains(q + d) }).count == 2 }) { return 1 }
+        if n == 4 && r.all.allSatisfy({ q in orthogonalSteps.filter({ d in inR.contains(q + d) }).count == 2 }) { return 1 }
         if n <= 5 { return 1.5 }
         return 2
     }
 
     for r in regions {
-        if (r.touch != BLACK && r.touch != WHITE) || r.all.count > 12 || r.border.isEmpty { continue }
+        if (r.touch != blackStone && r.touch != whiteStone) || r.all.count > 12 || r.border.isEmpty { continue }
         let root = find(r.border[0])
         guard let ai = aidOf[root] else { continue }
         armies[ai].regions.append(r)
@@ -270,7 +270,7 @@ public func analyze(_ b: Board) -> Analysis {
     // 10. Statistiques finales et code de vie de chaque armée
     for ai in armies.indices {
         let a = armies[ai]
-        let s: Float = a.color == BLACK ? 1 : -1
+        let s: Float = a.color == blackStone ? 1 : -1
 
         var inRegion = Set<Int>()
         for r in a.regions {
@@ -279,8 +279,8 @@ public func analyze(_ b: Board) -> Analysis {
 
         var near = Set<Int>()
         for p in a.stones {
-            for q in POINTS {
-                if c[q] == EMPTY && !inRegion.contains(q)
+            for q in boardPoints {
+                if c[q] == emptyCell && !inRegion.contains(q)
                     && abs(px(p) - px(q)) + abs(py(p) - py(q)) <= 2 {
                     near.insert(q)
                 }
@@ -335,7 +335,7 @@ public func suggest(_ b: Board) -> SuggestResult {
     var scratch = Board()
 
     func add(_ p: Int, _ reason: String, _ value: Double, _ weight: Int) {
-        if p <= 0 || b.c[p] != EMPTY || !wouldBeLegal(b, p, col) { return }
+        if p <= 0 || b.c[p] != emptyCell || !wouldBeLegal(b, p, col) { return }
         if let o = map[p] {
             if value > o.value {
                 map[p] = Suggestion(reason: reason, value: value, weight: weight)
@@ -363,11 +363,11 @@ public func suggest(_ b: Board) -> SuggestResult {
     }
 
     // Connexions et coupes
-    for p in POINTS {
-        if b.c[p] != EMPTY { continue }
+    for p in boardPoints {
+        if b.c[p] != emptyCell { continue }
         var mine = Set<Int>()
         var theirs = Set<Int>()
-        for d in DIRS {
+        for d in orthogonalSteps {
             let v = b.c[p + d]
             if v == col { mine.insert(Int(analysis.aid[p + d])) }
             else if v == opp { theirs.insert(Int(analysis.aid[p + d])) }
@@ -390,14 +390,14 @@ public func suggest(_ b: Board) -> SuggestResult {
             var vital = 0
             var best = -1
             for q in r.pts {
-                let k = DIRS.filter({ d in inR.contains(q + d) }).count
+                let k = orthogonalSteps.filter({ d in inR.contains(q + d) }).count
                 if k > best { best = k; vital = q }
             }
             add(vital, a.color == col ? "eye" : "kill", 0.7, 15)
         }
         if a.color == col && a.code <= 3 && a.libs.count <= 3 {
             for l in a.libs {
-                if DIRS.filter({ d in b.c[l + d] == EMPTY }).count >= 3 {
+                if orthogonalSteps.filter({ d in b.c[l + d] == emptyCell }).count >= 3 {
                     add(l, "run", 0.58, 8)
                 }
             }

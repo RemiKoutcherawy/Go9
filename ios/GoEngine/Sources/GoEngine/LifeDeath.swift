@@ -8,11 +8,11 @@
 public func bensonAlive(_ board: Board, _ col: UInt8) -> Set<Int> {
     let c = board.c
     var groups: [Int: Group] = [:]
-    var gid = [Int32](repeating: -1, count: SIZE)
+    var gid = [Int32](repeating: -1, count: cellCount)
     var regions: [(pts: [Int], nb: Set<Int>)] = []
 
     // Identifier les groupes de la couleur col
-    for p in POINTS {
+    for p in boardPoints {
         if c[p] != col || gid[p] >= 0 { continue }
         let g = groupOf(board, p)
         let id = groups.count
@@ -21,8 +21,8 @@ public func bensonAlive(_ board: Board, _ col: UInt8) -> Set<Int> {
     }
 
     // Identifier les régions (points vides + pierres adverses connectées)
-    var rid = [Int32](repeating: -1, count: SIZE)
-    for p in POINTS {
+    var rid = [Int32](repeating: -1, count: cellCount)
+    for p in boardPoints {
         if c[p] == col || rid[p] >= 0 { continue }
         var pts: [Int] = []
         var st = [p]
@@ -31,9 +31,9 @@ public func bensonAlive(_ board: Board, _ col: UInt8) -> Set<Int> {
         while !st.isEmpty {
             let q = st.removeLast()
             pts.append(q)
-            for d in DIRS {
+            for d in orthogonalSteps {
                 let r = q + d
-                if c[r] != col && c[r] != EDGE && rid[r] < 0 {
+                if c[r] != col && c[r] != edgeCell && rid[r] < 0 {
                     rid[r] = Int32(id)
                     st.append(r)
                 }
@@ -41,7 +41,7 @@ public func bensonAlive(_ board: Board, _ col: UInt8) -> Set<Int> {
         }
         var nb = Set<Int>()
         for q in pts {
-            for d in DIRS {
+            for d in orthogonalSteps {
                 if c[q + d] == col {
                     nb.insert(Int(gid[q + d]))
                 }
@@ -70,7 +70,7 @@ public func bensonAlive(_ board: Board, _ col: UInt8) -> Set<Int> {
             for g in r.nb {
                 if !alive.contains(g) { continue }
                 let libs = Set(groups[g]!.libs)
-                if r.pts.allSatisfy({ q in c[q] != EMPTY || libs.contains(q) }) {
+                if r.pts.allSatisfy({ q in c[q] != emptyCell || libs.contains(q) }) {
                     vital[g]! += 1
                 }
             }
@@ -100,25 +100,25 @@ public func sekiStones(_ c: [UInt8]) -> Set<Int> {
         b.c[p] = col
         var ok = true
         for i in 0..<4 where ok {
-            let q = p + DIRS[i]
+            let q = p + orthogonalSteps[i]
             if b.c[q] == 3 - col && countLibs(b, q, 1).count == 0 { ok = false }
         }
         let res = ok && countLibs(b, p, 2).count <= 1
-        b.c[p] = EMPTY
+        b.c[p] = emptyCell
         return res
     }
 
-    for p in POINTS {
-        if c[p] != EMPTY { continue }
+    for p in boardPoints {
+        if c[p] != emptyCell { continue }
         var touch: UInt8 = 0
         for i in 0..<4 {
-            let v = c[p + DIRS[i]]
-            if v == BLACK || v == WHITE { touch |= v }
+            let v = c[p + orthogonalSteps[i]]
+            if v == blackStone || v == whiteStone { touch |= v }
         }
-        if touch != 3 || !selfAtari(p, BLACK) || !selfAtari(p, WHITE) { continue }
+        if touch != 3 || !selfAtari(p, blackStone) || !selfAtari(p, whiteStone) { continue }
         for i in 0..<4 {
-            let q = p + DIRS[i]
-            if c[q] == BLACK || c[q] == WHITE {
+            let q = p + orthogonalSteps[i]
+            if c[q] == blackStone || c[q] == whiteStone {
                 for s in groupOf(b, q).stones { seki.insert(s) }
             }
         }
@@ -134,17 +134,17 @@ public func sekiStones(_ c: [UInt8]) -> Set<Int> {
 public func deadStones(_ board: Board, _ ownership: [Double]) -> Set<Int> {
     var dead = Set<Int>()
     var seen = Set<Int>()
-    let safe: [Set<Int>?] = [nil, bensonAlive(board, BLACK), bensonAlive(board, WHITE)]
+    let safe: [Set<Int>?] = [nil, bensonAlive(board, blackStone), bensonAlive(board, whiteStone)]
 
-    for p in POINTS {
+    for p in boardPoints {
         let v = board.c[p]
-        if (v != BLACK && v != WHITE) || seen.contains(p) { continue }
+        if (v != blackStone && v != whiteStone) || seen.contains(p) { continue }
         let g = groupOf(board, p)
         for s in g.stones { seen.insert(s) }
         var sum: Double = 0
         for s in g.stones { sum += ownership[s] }
         let avg = sum / Double(g.stones.count)
-        if !safe[Int(v)]!.contains(p) && (v == BLACK ? avg < -0.3 : avg > 0.3) {
+        if !safe[Int(v)]!.contains(p) && (v == blackStone ? avg < -0.3 : avg > 0.3) {
             for s in g.stones { dead.insert(s) }
         }
     }

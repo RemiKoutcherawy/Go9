@@ -16,8 +16,8 @@ final class Block2Tests: XCTestCase {
 
     private func mk(_ bl: [(Int, Int)], _ wh: [(Int, Int)], _ turn: UInt8) -> Board {
         var b = Board()
-        for (x, y) in bl { b.c[pt(x, y)] = BLACK }
-        for (x, y) in wh { b.c[pt(x, y)] = WHITE }
+        for (x, y) in bl { b.c[pt(x, y)] = blackStone }
+        for (x, y) in wh { b.c[pt(x, y)] = whiteStone }
         b.turn = turn
         b.moves = 10
         return b
@@ -54,8 +54,8 @@ final class Block2Tests: XCTestCase {
         // Mur noir en colonne 4, mur blanc en colonne 5
         var b = Board()
         for y in 0..<9 {
-            b.c[pt(4, y)] = BLACK
-            b.c[pt(5, y)] = WHITE
+            b.c[pt(4, y)] = blackStone
+            b.c[pt(5, y)] = whiteStone
         }
         let t = territoryScore(b, Set(), 0)
         XCTAssertEqual(t.black, 36)
@@ -64,9 +64,9 @@ final class Block2Tests: XCTestCase {
 
     /// Transcrit : Deno.test("territoires d'une région encore ouverte")
     func testOpenRegionTerritory() {
-        let b = mk([(2, 4)], [(6, 4)], BLACK)
-        var own = [Double](repeating: 0, count: SIZE)
-        for p in POINTS {
+        let b = mk([(2, 4)], [(6, 4)], blackStone)
+        var own = [Double](repeating: 0, count: cellCount)
+        for p in boardPoints {
             let side = px(p) < 4 ? 0.8 : -0.8
             own[p] = px(p) == 4 ? 0.1 : side
         }
@@ -82,7 +82,7 @@ final class Block2Tests: XCTestCase {
         let b = mk(
             [(1, 0), (1, 1), (1, 2), (1, 3), (0, 3)],
             [(0, 1), (2, 0), (2, 1), (2, 2), (2, 3), (2, 4), (1, 4), (0, 4)],
-            BLACK
+            blackStone
         )
         let t = territoryScore(b, Set(), 6.5)
         XCTAssertEqual(t.seki.count, 6)
@@ -95,25 +95,25 @@ final class Block2Tests: XCTestCase {
     func testBensonAlive() {
         // Un simple mur n'a pas de vie inconditionnelle
         var wall = Board()
-        for y in 0..<9 { wall.c[pt(4, y)] = BLACK }
-        XCTAssertEqual(bensonAlive(wall, BLACK).count, 0)
+        for y in 0..<9 { wall.c[pt(4, y)] = blackStone }
+        XCTAssertEqual(bensonAlive(wall, blackStone).count, 0)
 
         // Un groupe avec deux vrais yeux est vivant
         let eyes = mk(
             [(1, 0), (1, 1), (0, 2), (1, 2), (2, 2), (3, 2), (3, 1), (3, 0)],
             [],
-            WHITE
+            whiteStone
         )
-        XCTAssertEqual(bensonAlive(eyes, BLACK).count, 8)
+        XCTAssertEqual(bensonAlive(eyes, blackStone).count, 8)
     }
 
     /// Transcrit : Deno.test("échelles")
     func testLadders() {
-        let t = tactical(mk([(3, 4), (4, 3), (5, 5)], [(4, 4)], BLACK), pt(4, 4))
+        let t = tactical(mk([(3, 4), (4, 3), (5, 5)], [(4, 4)], blackStone), pt(4, 4))
         XCTAssertEqual(t.status, "unsettled")
         XCTAssertEqual(t.attack, pt(5, 4))
 
-        let safe = tactical(mk([(3, 4), (4, 3), (5, 5)], [(4, 4), (7, 1), (1, 7)], BLACK), pt(4, 4))
+        let safe = tactical(mk([(3, 4), (4, 3), (5, 5)], [(4, 4), (7, 1), (1, 7)], blackStone), pt(4, 4))
         XCTAssertEqual(safe.status, "safe")
     }
 
@@ -122,13 +122,13 @@ final class Block2Tests: XCTestCase {
         let ring = analyze(mk(
             [(1, 0), (1, 1), (0, 2), (1, 2), (2, 2), (3, 2), (3, 1), (3, 0)],
             [],
-            WHITE
+            whiteStone
         ))
         XCTAssertEqual(ring.armies.count, 1)
         XCTAssertEqual(ring.armies[0].code, 6)
         XCTAssertEqual(ring.armies[0].eyes, 2)
 
-        let links = analyze(mk([(2, 2), (3, 3), (5, 2)], [], WHITE))
+        let links = analyze(mk([(2, 2), (3, 3), (5, 2)], [], whiteStone))
         XCTAssertEqual(links.aid[pt(2, 2)], links.aid[pt(3, 3)])
         XCTAssertNotEqual(links.aid[pt(2, 2)], links.aid[pt(5, 2)])
     }
@@ -136,15 +136,15 @@ final class Block2Tests: XCTestCase {
     /// Transcrit : Deno.test("coups motivés")
     func testSuggestedMoves() {
         // Capture évidente
-        let s1 = suggest(mk([(1, 0), (6, 6)], [(0, 0), (4, 4)], BLACK))
+        let s1 = suggest(mk([(1, 0), (6, 6)], [(0, 0), (4, 4)], blackStone))
         XCTAssertEqual(s1.map[pt(0, 1)]?.reason, "capture")
 
         // Échelle (atari sur une pierre avec une seule liberté de fuite)
-        let s2 = suggest(mk([(3, 4), (4, 3), (5, 5)], [(4, 4)], BLACK))
+        let s2 = suggest(mk([(3, 4), (4, 3), (5, 5)], [(4, 4)], blackStone))
         XCTAssertEqual(s2.map[pt(5, 4)]?.reason, "ladder")
 
         // Sauvegarde (même position, mais c'est à blanc de jouer)
-        let s3 = suggest(mk([(3, 4), (4, 3), (5, 5)], [(4, 4)], WHITE))
+        let s3 = suggest(mk([(3, 4), (4, 3), (5, 5)], [(4, 4)], whiteStone))
         XCTAssertEqual(s3.map[pt(5, 4)]?.reason, "save")
     }
 }

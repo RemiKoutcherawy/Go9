@@ -16,11 +16,11 @@ struct Tables: @unchecked Sendable {
         rim.initialize(repeating: 0, count: 128)
         for i in 0..<128 { (bit + i).initialize(to: Bits(1) << Bits(i)) }
         var a: Bits = 0
-        for p in POINTS { a |= bit[p] }
+        for p in boardPoints { a |= bit[p] }
         all = a
-        for p in POINTS {
-            for d in DIRS { nbr[p] |= bit[p + d] & a }
-            for d in DIAG {
+        for p in boardPoints {
+            for d in orthogonalSteps { nbr[p] |= bit[p + d] & a }
+            for d in diagonalSteps {
                 if bit[p + d] & a == 0 { rim[p] = 1 }
                 diag[p] |= bit[p + d] & a
             }
@@ -40,7 +40,7 @@ struct FastBoard {
     var empty: Bits = 0
     var atari: Bits = 0
     var ko = 0
-    var turn: UInt8 = BLACK
+    var turn: UInt8 = blackStone
     var last = 0
     var passes = 0
     var moves = 0
@@ -51,8 +51,8 @@ struct FastBoard {
     }
     init(_ b: Board) {
         self.init()
-        for p in POINTS {
-            if b.c[p] == BLACK { black |= t.bit[p] } else if b.c[p] == WHITE { white |= t.bit[p] }
+        for p in boardPoints {
+            if b.c[p] == blackStone { black |= t.bit[p] } else if b.c[p] == whiteStone { white |= t.bit[p] }
         }
         empty = t.all & ~(black | white)
         for own in [black, white] {
@@ -100,8 +100,8 @@ struct FastBoard {
     }
     func toBoard() -> Board {
         var b = Board()
-        for p in POINTS {
-            if black & t.bit[p] != 0 { b.c[p] = BLACK } else if white & t.bit[p] != 0 { b.c[p] = WHITE }
+        for p in boardPoints {
+            if black & t.bit[p] != 0 { b.c[p] = blackStone } else if white & t.bit[p] != 0 { b.c[p] = whiteStone }
         }
         b.ko = ko
         b.turn = turn
@@ -110,14 +110,14 @@ struct FastBoard {
         b.moves = moves
         return b
     }
-    @inline(__always) var mine: Bits { turn == BLACK ? black : white }
-    @inline(__always) var theirs: Bits { turn == BLACK ? white : black }
+    @inline(__always) var mine: Bits { turn == blackStone ? black : white }
+    @inline(__always) var theirs: Bits { turn == blackStone ? white : black }
     @inline(__always) func libsAt(_ q: Int) -> Bits { libs[Int(head[q])] }
     mutating func pass() {
         ko = 0
         passes &+= 1
         turn = 3 - turn
-        last = PASS
+        last = passMove
         moves &+= 1
     }
     mutating func playLegal(_ p: Int) {
@@ -183,7 +183,7 @@ struct FastBoard {
         if single(free) { atari |= group } else { atari &= ~group }
         me |= bp
         ko = captured == 1 && group == bp && single(free) ? capPt : 0
-        if turn == BLACK { black = me; white = op } else { white = me; black = op }
+        if turn == blackStone { black = me; white = op } else { white = me; black = op }
         turn = 3 - turn
         last = p
         passes = 0
@@ -227,7 +227,7 @@ struct FastBoard {
         return single(l)
     }
     @inline(__always) func tacticalScan(_ visit: (Int) -> Bool) {
-        if last <= PASS { return }
+        if last <= passMove { return }
         if (t.nbr[last] | t.bit[last]) & atari == 0 { return }
         let me = mine
         let op = theirs
@@ -296,7 +296,7 @@ struct FastBoard {
             }
             part = cand & below
         }
-        return PASS
+        return passMove
     }
 }
 @inline(__always) func step(_ i: Int) -> Int {

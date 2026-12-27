@@ -24,7 +24,7 @@ final class GameViewController: UIViewController {
 
     // MARK: - State
 
-    private var S = GameState()
+    private var game = GameState()
     private var prefs = GamePrefs()
     private let engine = EngineClient()
     private var thinking = false
@@ -180,7 +180,7 @@ final class GameViewController: UIViewController {
     }
 
     private func buildBoard() -> Board {
-        S.build()
+        game.build()
     }
 
     private func fresh() -> GameState {
@@ -190,7 +190,7 @@ final class GameViewController: UIViewController {
         s.human = setup.human
         s.komi = setup.komi
         s.stones = setup.stones
-        s.strength = FORCES[prefs.force].strength
+        s.strength = forceChoices[prefs.force].strength
         s.over = false
         s.result = ""
         s.hint = 0
@@ -201,7 +201,7 @@ final class GameViewController: UIViewController {
     }
 
     private func save() {
-        Persistence.saveState(prefs: prefs, game: S)
+        Persistence.saveState(prefs: prefs, game: game)
     }
 
     private func statusLine(_ text: String) {
@@ -213,21 +213,21 @@ final class GameViewController: UIViewController {
     private func render() {
         let b = buildBoard()
         goban.board = b
-        goban.scoring = S.scoring
-        goban.marks = S.marks
+        goban.scoring = game.scoring
+        goban.marks = game.marks
         goban.showScore = prefs.showScore
         goban.showDead = prefs.showDead
-        goban.hint = S.hint
+        goban.hint = game.hint
         goban.setNeedsDisplay()
 
-        levelLabel.text = L10n.levelLabel(setup: setupOf(S.over ? prefs.level : (S.levelAtStart ?? prefs.level)))
+        levelLabel.text = L10n.levelLabel(setup: setupOf(game.over ? prefs.level : (game.levelAtStart ?? prefs.level)))
 
-        let myTurn = !S.over && !thinking && S.scoring == nil && b.turn == S.human
-        passButton.isHidden = S.over
-        undoButton.isHidden = S.over
-        suggestButton.isHidden = S.over
-        resignButton.isHidden = S.over
-        nextButton.isHidden = !S.over
+        let myTurn = !game.over && !thinking && game.scoring == nil && b.turn == game.human
+        passButton.isHidden = game.over
+        undoButton.isHidden = game.over
+        suggestButton.isHidden = game.over
+        resignButton.isHidden = game.over
+        nextButton.isHidden = !game.over
 
         passButton.isEnabled = myTurn
         passButton.alpha = myTurn ? 1 : 0.45
@@ -236,7 +236,7 @@ final class GameViewController: UIViewController {
         resignButton.isEnabled = myTurn
         resignButton.alpha = myTurn ? 1 : 0.45
 
-        let canUndo = !S.over && !thinking && S.moves.indices.contains { S.mover($0) == S.human }
+        let canUndo = !game.over && !thinking && game.moves.indices.contains { game.mover($0) == game.human }
         undoButton.isEnabled = canUndo
         undoButton.alpha = canUndo ? 1 : 0.45
 
@@ -260,17 +260,17 @@ final class GameViewController: UIViewController {
     private func afterMove() {
         let b = buildBoard()
         render()
-        if S.over || S.scoring != nil { return }
-        if b.passes >= 2 && S.moves.count - S.resume >= 2 {
+        if game.over || game.scoring != nil { return }
+        if b.passes >= 2 && game.moves.count - game.resume >= 2 {
             startScoring()
             return
         }
-        if b.turn != S.human {
+        if b.turn != game.human {
             engineTurn()
             return
         }
-        let last = S.moves.last ?? -1
-        if last == PASS {
+        let last = game.moves.last ?? -1
+        if last == passMove {
             statusLine(L10n.computerPasses)
         } else {
             statusLine(L10n.yourTurn)
@@ -284,28 +284,28 @@ final class GameViewController: UIViewController {
         thinking = true
         render()
         statusLine(L10n.computerThinking)
-        let at = S.moves.count
-        let movesSnapshot = S.moves
-        let komi = S.komi
-        let strength = S.strength
-        let stones = S.stones
+        let at = game.moves.count
+        let movesSnapshot = game.moves
+        let komi = game.komi
+        let strength = game.strength
+        let stones = game.stones
         let earliest = DispatchTime.now() + minimumReplyDelay
 
         engine.genmove(moves: movesSnapshot, komi: komi, level: strength, stones: stones) { [weak self] result in
             guard let self = self else { return }
             DispatchQueue.main.asyncAfter(deadline: max(earliest, .now())) {
                 self.thinking = false
-                guard self.S.moves.count == at, !self.S.over else {
+                guard self.game.moves.count == at, !self.game.over else {
                     self.render()
                     return
                 }
                 if result.resign == true {
-                    self.finish(winner: self.S.human, byResign: true)
+                    self.finish(winner: self.game.human, byResign: true)
                     return
                 }
                 let b = self.buildBoard()
-                let m = (result.move != 0 && wouldBeLegal(b, result.move, b.turn)) ? result.move : PASS
-                self.S.moves.append(m)
+                let m = (result.move != 0 && wouldBeLegal(b, result.move, b.turn)) ? result.move : passMove
+                self.game.moves.append(m)
                 self.save()
                 self.afterMove()
             }
@@ -313,10 +313,10 @@ final class GameViewController: UIViewController {
     }
 
     private func humanPlay(_ p: Int) {
-        if S.over || thinking || S.scoring != nil { return }
+        if game.over || thinking || game.scoring != nil { return }
         let b = buildBoard()
-        if b.turn != S.human { return }
-        if p != PASS {
+        if b.turn != game.human { return }
+        if p != passMove {
             if b.c[p] == 1 || b.c[p] == 2 { return }
             var t = b
             if p == b.ko {
@@ -328,8 +328,8 @@ final class GameViewController: UIViewController {
                 return
             }
         }
-        S.moves.append(p)
-        S.hint = 0
+        game.moves.append(p)
+        game.hint = 0
         save()
         afterMove()
     }
@@ -338,21 +338,21 @@ final class GameViewController: UIViewController {
         thinking = true
         render()
         statusLine(L10n.twoPasses)
-        let movesSnapshot = S.moves
-        let komi = S.komi
-        let stones = S.stones
+        let movesSnapshot = game.moves
+        let komi = game.komi
+        let stones = game.stones
 
         engine.analyse(moves: movesSnapshot, komi: komi, stones: stones, inBackground: false) { [weak self] ownership in
             guard let self = self else { return }
             self.thinking = false
-            if self.S.over { self.render(); return }
+            if self.game.over { self.render(); return }
             let b = self.buildBoard()
             if b.passes < 2 { self.afterMove(); return }
 
             let own = ownership.map { Double($0) }
             let dead = deadStones(b, own)
-            let score = territoryScore(b, dead, self.S.komi, own)
-            self.S.scoring = ScoringInfo(dead: dead, score: score)
+            let score = territoryScore(b, dead, self.game.komi, own)
+            self.game.scoring = ScoringInfo(dead: dead, score: score)
             self.render()
             self.showScoreDialog(score)
         }
@@ -361,20 +361,20 @@ final class GameViewController: UIViewController {
     // MARK: - Score Dialog
 
     private func showScoreDialog(_ score: TerritoryResult) {
-        let vc = ScoreViewController(score: score, komi: S.komi)
+        let vc = ScoreViewController(score: score, komi: game.komi)
         vc.onAccept = { [weak self] in
-            guard let self = self, let sc = self.S.scoring else { return }
+            guard let self = self, let sc = self.game.scoring else { return }
             let margin = sc.score.margin
-            let leader = margin > 0 ? BLACK : WHITE
+            let leader = margin > 0 ? blackStone : whiteStone
             self.finish(winner: margin == 0 ? 0 : leader, byResign: false)
         }
         vc.onDispute = { [weak self] in
             guard let self = self else { return }
-            self.S.scoring = nil
-            self.S.marks = nil
+            self.game.scoring = nil
+            self.game.marks = nil
             let b = self.buildBoard()
-            if b.turn != self.S.human { self.S.moves.append(PASS) }
-            self.S.resume = self.S.moves.count
+            if b.turn != self.game.human { self.game.moves.append(passMove) }
+            self.game.resume = self.game.moves.count
             self.save()
             self.render()
             self.statusLine(L10n.gameContinues)
@@ -388,9 +388,9 @@ final class GameViewController: UIViewController {
 
     private func resultSentence(winner: UInt8, byResign: Bool) -> String {
         if winner == 0 { return L10n.tie }
-        let verdict = winner == S.human ? L10n.won : L10n.lost
+        let verdict = winner == game.human ? L10n.won : L10n.lost
         if byResign { return "\(verdict) \(L10n.byResign)." }
-        guard let sc = S.scoring else { return "\(verdict)." }
+        guard let sc = game.scoring else { return "\(verdict)." }
         let m = abs(sc.score.margin)
         if L10n.current == .french {
             return "\(verdict) de \(L10n.points(m))."
@@ -399,72 +399,72 @@ final class GameViewController: UIViewController {
     }
 
     private func finish(winner: UInt8, byResign: Bool) {
-        if S.over { return }
+        if game.over { return }
         let tie = winner == 0
-        let won = !tie && winner == S.human
+        let won = !tie && winner == game.human
         let before = prefs.level
-        S.over = true
-        S.result = tie ? "0" : "\(winner == 1 ? "B" : "W")+\(byResign ? "R" : "")"
-        prefs.stats.append(GameStat(won: won, tie: tie, kyu: setupOf(before).kyu, strength: S.strength))
+        game.over = true
+        game.result = tie ? "0" : "\(winner == 1 ? "B" : "W")+\(byResign ? "R" : "")"
+        prefs.stats.append(GameStat(won: won, tie: tie, kyu: setupOf(before).kyu, strength: game.strength))
         if !tie {
-            prefs.level = max(LEVEL_FLOOR, min(LEVEL_CEIL, prefs.level + (won ? 1 : -1)))
+            prefs.level = max(minLevel, min(maxLevel, prefs.level + (won ? 1 : -1)))
         }
-        S.resultLine = resultSentence(winner: winner, byResign: byResign)
-        if won && before == LEVEL_CEIL {
-            S.resultLine! += " " + L10n.congratulations
+        game.resultLine = resultSentence(winner: winner, byResign: byResign)
+        if won && before == maxLevel {
+            game.resultLine! += " " + L10n.congratulations
         }
         save()
         render()
-        statusLine(S.resultLine ?? L10n.gameOver)
+        statusLine(game.resultLine ?? L10n.gameOver)
     }
 
     private func newGame() {
-        S = fresh()
-        S.levelAtStart = prefs.level
+        game = fresh()
+        game.levelAtStart = prefs.level
         save()
         afterMove()
     }
 
     // MARK: - Button Actions
 
-    @objc private func didTapPass() { humanPlay(PASS) }
+    @objc private func didTapPass() { humanPlay(passMove) }
 
     @objc private func didTapUndo() {
-        if thinking || S.over || S.scoring != nil { return }
-        var i = S.moves.count
-        while i > 0 && S.mover(i - 1) != S.human { i -= 1 }
+        if thinking || game.over || game.scoring != nil { return }
+        var i = game.moves.count
+        while i > 0 && game.mover(i - 1) != game.human { i -= 1 }
         if i == 0 { return }
-        S.moves = Array(S.moves.prefix(i - 1))
-        S.resume = min(S.resume, S.moves.count)
-        S.scoring = nil
-        S.marks = nil
-        S.hint = 0
+        game.moves = Array(game.moves.prefix(i - 1))
+        game.resume = min(game.resume, game.moves.count)
+        game.scoring = nil
+        game.marks = nil
+        game.hint = 0
         save()
         afterMove()
     }
 
     @objc private func didTapResign() {
-        if S.over || thinking || S.scoring != nil { return }
-        finish(winner: UInt8(3) - S.human, byResign: true)
+        if game.over || thinking || game.scoring != nil { return }
+        finish(winner: UInt8(3) - game.human, byResign: true)
     }
 
     @objc private func didTapSuggest() {
-        if S.over || thinking || S.scoring != nil { return }
+        if game.over || thinking || game.scoring != nil { return }
         let b = buildBoard()
-        if b.turn != S.human { return }
+        if b.turn != game.human { return }
         thinking = true
         render()
         statusLine(L10n.searchingMove)
-        let at = S.moves.count
-        let movesSnapshot = S.moves
-        let komi = S.komi
-        let stones = S.stones
+        let at = game.moves.count
+        let movesSnapshot = game.moves
+        let komi = game.komi
+        let stones = game.stones
 
         engine.hint(moves: movesSnapshot, komi: komi, stones: stones) { [weak self] result in
             guard let self = self else { return }
             self.thinking = false
-            guard self.S.moves.count == at, !self.S.over else { self.render(); return }
-            self.S.hint = result.move
+            guard self.game.moves.count == at, !self.game.over else { self.render(); return }
+            self.game.hint = result.move
             self.render()
             self.statusLine(L10n.hintMessage(move: result.move, reason: result.reason, chance: result.chance))
             if self.prefs.showScore || self.prefs.showDead { self.refreshMarks() }
@@ -472,7 +472,7 @@ final class GameViewController: UIViewController {
     }
 
     @objc private func didTapNext() {
-        if S.over { newGame() }
+        if game.over { newGame() }
     }
 
     @objc private func openOptions() {
@@ -495,9 +495,9 @@ final class GameViewController: UIViewController {
         vc.onForceChange = { [weak self] value in
             guard let self = self else { return }
             self.prefs.force = value
-            if !self.S.over && !self.thinking
-                && !self.S.moves.indices.contains(where: { self.S.mover($0) == self.S.human }) {
-                self.S.strength = FORCES[value].strength
+            if !self.game.over && !self.thinking
+                && !self.game.moves.indices.contains(where: { self.game.mover($0) == self.game.human }) {
+                self.game.strength = forceChoices[value].strength
             }
             self.save()
         }
@@ -522,42 +522,42 @@ final class GameViewController: UIViewController {
     private func refreshMarks() {
         if !prefs.showScore && !prefs.showDead {
             engine.cancelBackground()
-            S.marks = nil
+            game.marks = nil
             render()
             return
         }
-        if let scoring = S.scoring {
-            S.marks = scoring
+        if let scoring = game.scoring {
+            game.marks = scoring
             render()
             return
         }
         markSeq += 1
         let seq = markSeq
-        let at = S.moves.count
-        let movesSnapshot = S.moves
-        let komi = S.komi
-        let stones = S.stones
+        let at = game.moves.count
+        let movesSnapshot = game.moves
+        let komi = game.komi
+        let stones = game.stones
 
         engine.analyse(moves: movesSnapshot, komi: komi, stones: stones, inBackground: true) { [weak self] ownership in
             guard let self = self else { return }
-            guard seq == self.markSeq, self.S.moves.count == at else { return }
+            guard seq == self.markSeq, self.game.moves.count == at else { return }
             let b = self.buildBoard()
             let own = ownership.map { Double($0) }
             let dead = deadStones(b, own)
-            let score = territoryScore(b, dead, self.S.komi, own)
-            self.S.marks = ScoringInfo(dead: dead, score: score)
+            let score = territoryScore(b, dead, self.game.komi, own)
+            self.game.marks = ScoringInfo(dead: dead, score: score)
             self.render()
         }
     }
 
     private func scoreLineText() -> String? {
-        let sc = S.scoring ?? S.marks
+        let sc = game.scoring ?? game.marks
         guard let sc = sc else { return nil }
         return L10n.scoreLine(black: Double(sc.score.black), white: sc.score.white)
     }
 
     private func fillOptions() {
-        let sc = S.scoring ?? S.marks
+        let sc = game.scoring ?? game.marks
         let line = sc.map { L10n.scoreLine(black: Double($0.score.black), white: $0.score.white) } ?? L10n.scorePending
         scoreLabel.isHidden = !prefs.showScore
         scoreLabel.text = prefs.showScore ? line : ""
@@ -570,19 +570,19 @@ final class GameViewController: UIViewController {
         L10n.current = prefs.language
 
         if let g = prefs.game, !g.over {
-            S = g
-            S.scoring = nil
-            S.marks = nil
-            S.hint = 0
-            S.over = false
-            if S.levelAtStart == nil { S.levelAtStart = prefs.level }
+            game = g
+            game.scoring = nil
+            game.marks = nil
+            game.hint = 0
+            game.over = false
+            if game.levelAtStart == nil { game.levelAtStart = prefs.level }
             afterMove()
         } else if let g = prefs.game, g.over {
-            S = g
-            S.scoring = nil
-            S.marks = nil
-            S.over = true
-            if S.levelAtStart == nil { S.levelAtStart = prefs.level }
+            game = g
+            game.scoring = nil
+            game.marks = nil
+            game.over = true
+            if game.levelAtStart == nil { game.levelAtStart = prefs.level }
             render()
             statusLine(g.resultLine ?? L10n.gameOver)
             if prefs.showScore || prefs.showDead { refreshMarks() }

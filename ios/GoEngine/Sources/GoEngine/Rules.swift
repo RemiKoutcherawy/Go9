@@ -32,7 +32,7 @@ func countLibs(_ b: Board, _ p: Int, _ max: Int) -> Liberties {
             let bit = Bits(1) &<< Bits(r)
             if seen & bit != 0 { continue }
             let v = b.c[r]
-            if v == EMPTY {
+            if v == emptyCell {
                 seen |= bit
                 res.point = r
                 res.count += 1
@@ -62,7 +62,7 @@ func groupOf(_ b: Board, _ p: Int) -> Group {
             let bit = Bits(1) &<< Bits(r)
             if seen & bit != 0 { continue }
             let v = b.c[r]
-            if v == EMPTY {
+            if v == emptyCell {
                 seen |= bit
                 libs.append(r)
             } else if v == col {
@@ -80,11 +80,11 @@ func groupOf(_ b: Board, _ p: Int) -> Group {
 /// Retourne le nombre de pierres capturées.
 func removeGroup(_ b: inout Board, _ p: Int) -> Int {
     let col = b.c[p]
-    let z = Int(col) * SIZE
+    let z = Int(col) * cellCount
     var n = 0
     var todo = Bits(1) &<< Bits(p)
-    b.c[p] = EMPTY
-    b.hash ^= ZOB[z + p]
+    b.c[p] = emptyCell
+    b.hash ^= zobristTable[z + p]
     while todo != 0 {
         let q = low(todo)
         todo &= todo &- 1
@@ -92,8 +92,8 @@ func removeGroup(_ b: inout Board, _ p: Int) -> Int {
         for i in 0..<4 {
             let r = q + step(i)
             if b.c[r] == col {
-                b.c[r] = EMPTY
-                b.hash ^= ZOB[z + r]
+                b.c[r] = emptyCell
+                b.hash ^= zobristTable[z + r]
                 todo |= Bits(1) &<< Bits(r)
             }
         }
@@ -109,31 +109,31 @@ func removeGroup(_ b: inout Board, _ p: Int) -> Int {
 public func play(_ b: inout Board, _ p: Int) -> Bool {
     let col = b.turn
     let opp: UInt8 = 3 - col
-    if p == PASS {
+    if p == passMove {
         b.ko = 0
         b.passes += 1
         b.turn = opp
         b.last2 = b.last
-        b.last = PASS
+        b.last = passMove
         b.moves += 1
         return true
     }
-    if b.c[p] != EMPTY || p == b.ko { return false }
+    if b.c[p] != emptyCell || p == b.ko { return false }
     b.c[p] = col
     var captured = 0
     var capPt = 0
     for i in 0..<4 {
-        let q = p + DIRS[i]
+        let q = p + orthogonalSteps[i]
         if b.c[q] == opp && countLibs(b, q, 1).count == 0 {
             captured += removeGroup(&b, q)
             capPt = q
         }
     }
     if captured == 0 && countLibs(b, p, 1).count == 0 {
-        b.c[p] = EMPTY
+        b.c[p] = emptyCell
         return false
     }
-    b.hash ^= ZOB[Int(col) * SIZE + p]
+    b.hash ^= zobristTable[Int(col) * cellCount + p]
     b.ko = 0
     if captured == 1 {
         let l = countLibs(b, p, 2)
@@ -152,12 +152,12 @@ public func play(_ b: inout Board, _ p: Int) -> Bool {
 
 /// Test rapide de légalité sans modifier le plateau.
 public func wouldBeLegal(_ b: Board, _ p: Int, _ col: UInt8) -> Bool {
-    if b.c[p] != EMPTY || p == b.ko { return false }
+    if b.c[p] != emptyCell || p == b.ko { return false }
     for i in 0..<4 {
-        let q = p + DIRS[i]
+        let q = p + orthogonalSteps[i]
         let v = b.c[q]
-        if v == EMPTY { return true }
-        if v == EDGE { continue }
+        if v == emptyCell { return true }
+        if v == edgeCell { continue }
         let l = countLibs(b, q, 2).count
         if v == col ? l >= 2 : l == 1 { return true }
     }
@@ -169,14 +169,14 @@ public func wouldBeLegal(_ b: Board, _ p: Int, _ col: UInt8) -> Bool {
 /// Détecte les points qui ressemblent à un œil pour la couleur col.
 func isEyeish(_ b: Board, _ p: Int, _ col: UInt8) -> Bool {
     for i in 0..<4 {
-        let v = b.c[p + DIRS[i]]
-        if v != col && v != EDGE { return false }
+        let v = b.c[p + orthogonalSteps[i]]
+        if v != col && v != edgeCell { return false }
     }
     var bad = 0
     var edge = 0
     for i in 0..<4 {
-        let v = b.c[p + DIAG[i]]
-        if v == EDGE { edge = 1 }
+        let v = b.c[p + diagonalSteps[i]]
+        if v == edgeCell { edge = 1 }
         else if v == 3 - col { bad += 1 }
     }
     return bad + edge < 2
@@ -188,7 +188,7 @@ func isEyeish(_ b: Board, _ p: Int, _ col: UInt8) -> Bool {
 func isSelfAtari(_ b: Board, _ p: Int, _ col: UInt8, _ scratch: inout Board) -> Bool {
     var empties = 0
     for i in 0..<4 {
-        if b.c[p + DIRS[i]] == EMPTY { empties += 1 }
+        if b.c[p + orthogonalSteps[i]] == emptyCell { empties += 1 }
     }
     if empties >= 2 { return false }
     scratch.copyFrom(b)

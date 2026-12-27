@@ -1,26 +1,27 @@
 import Foundation
 
 // Constantes, tables globales et horloge — port fidèle de engine.js
+// Noms JS correspondants : N, W, SIZE, PASS, EMPTY, BLACK, WHITE, EDGE, puis DIRS, DIAG, CROSS, POINTS et ZOB.
 
-public let N = 9
-public let W = N + 2
-public let SIZE = W * W
-public let PASS = 0
-public let EMPTY: UInt8 = 0
-public let BLACK: UInt8 = 1
-public let WHITE: UInt8 = 2
-public let EDGE: UInt8 = 3
+public let gridSize = 9
+public let rowStride = gridSize + 2
+public let cellCount = rowStride * rowStride
+public let passMove = 0
+public let emptyCell: UInt8 = 0
+public let blackStone: UInt8 = 1
+public let whiteStone: UInt8 = 2
+public let edgeCell: UInt8 = 3
 
-public let DIRS = [1, -1, W, -W]
-public let DIAG = [W + 1, W - 1, 1 - W, -1 - W]
-public let CROSS = [(1, W), (-1, W), (1, -W), (-1, -W)]
+public let orthogonalSteps = [1, -1, rowStride, -rowStride]
+public let diagonalSteps = [rowStride + 1, rowStride - 1, 1 - rowStride, -1 - rowStride]
+public let crossSteps = [(1, rowStride), (-1, rowStride), (1, -rowStride), (-1, -rowStride)]
 
 // Les 81 points jouables du goban 9x9, dans l'ordre de parcours JS (y puis x).
-public let POINTS: [Int] = {
+public let boardPoints: [Int] = {
     var pts: [Int] = []
-    for y in 0..<N {
-        for x in 0..<N {
-            pts.append((y + 1) * W + x + 1)
+    for y in 0..<gridSize {
+        for x in 0..<gridSize {
+            pts.append((y + 1) * rowStride + x + 1)
         }
     }
     return pts
@@ -28,8 +29,8 @@ public let POINTS: [Int] = {
 
 // Table de Zobrist : xorshift32 semé à 0x9e3779b9, identique au JS.
 // Les valeurs sont stockées en Int32 (bitPattern) pour correspondre à Int32Array.
-public let ZOB: [Int32] = {
-    var table = [Int32](repeating: 0, count: SIZE * 3)
+public let zobristTable: [Int32] = {
+    var table = [Int32](repeating: 0, count: cellCount * 3)
     var s: UInt32 = 0x9e3779b9
     for i in 0..<table.count {
         s ^= s << 13

@@ -7,12 +7,12 @@ import UIKit
 /// Miroir du render() SVG dans web/app.js : grille, hoshi, pierres avec dégradé,
 /// ombre, marqueurs (dernière pierre, pierres mortes, territoire, seki, hint).
 ///
-/// Constantes géométriques reprises du web : M=40, STEP=55, viewBox 520x520.
+/// Constantes géométriques reprises du web : M=40 (gridMargin), STEP=55 (gridStep), viewBox 520x520.
 final class GobanView: UIView {
 
     // Géométrie (mêmes valeurs que web/app.js)
-    private let M: CGFloat = 40
-    private let STEP: CGFloat = 55
+    private let gridMargin: CGFloat = 40
+    private let gridStep: CGFloat = 55
     private let boardSize: CGFloat = 520
     private let stoneBox: CGFloat = 53
 
@@ -95,8 +95,8 @@ final class GobanView: UIView {
 
     /// Convertit un point moteur (index) en coordonnées vue.
     private func pointCoord(_ p: Int) -> CGPoint {
-        let x = M + CGFloat(px(p)) * STEP
-        let y = M + CGFloat(py(p)) * STEP
+        let x = gridMargin + CGFloat(px(p)) * gridStep
+        let y = gridMargin + CGFloat(py(p)) * gridStep
         // Mise à l'échelle : le viewBox fait 520, la vue peut être plus petite
         let scale = min(bounds.width, bounds.height) / boardSize
         let offsetX = (bounds.width - boardSize * scale) / 2
@@ -111,8 +111,8 @@ final class GobanView: UIView {
         let offsetY = (bounds.height - boardSize * scale) / 2
         let x = (location.x - offsetX) / scale
         let y = (location.y - offsetY) / scale
-        let gx = Int(round((x - M) / STEP))
-        let gy = Int(round((y - M) / STEP))
+        let gx = Int(round((x - gridMargin) / gridStep))
+        let gy = Int(round((y - gridMargin) / gridStep))
         guard gx >= 0, gx < 9, gy >= 0, gy < 9 else { return 0 }
         return pt(gx, gy)
     }
@@ -210,12 +210,12 @@ final class GobanView: UIView {
     private func drawGrid(_ ctx: CGContext) {
         ctx.setStrokeColor(lineColor.cgColor)
         for i in 0..<9 {
-            let a = M + CGFloat(i) * STEP
+            let a = gridMargin + CGFloat(i) * gridStep
             ctx.setLineWidth(i % 8 == 0 ? 2 : 1.2)
-            ctx.move(to: CGPoint(x: M, y: a))
-            ctx.addLine(to: CGPoint(x: M + 8 * STEP, y: a))
-            ctx.move(to: CGPoint(x: a, y: M))
-            ctx.addLine(to: CGPoint(x: a, y: M + 8 * STEP))
+            ctx.move(to: CGPoint(x: gridMargin, y: a))
+            ctx.addLine(to: CGPoint(x: gridMargin + 8 * gridStep, y: a))
+            ctx.move(to: CGPoint(x: a, y: gridMargin))
+            ctx.addLine(to: CGPoint(x: a, y: gridMargin + 8 * gridStep))
         }
         ctx.strokePath()
     }
@@ -223,18 +223,18 @@ final class GobanView: UIView {
     private func drawHoshi(_ ctx: CGContext) {
         ctx.setFillColor(lineColor.cgColor)
         for (x, y) in [(2,2), (6,2), (4,4), (2,6), (6,6)] {
-            let cx = M + CGFloat(x) * STEP
-            let cy = M + CGFloat(y) * STEP
+            let cx = gridMargin + CGFloat(x) * gridStep
+            let cy = gridMargin + CGFloat(y) * gridStep
             ctx.fillEllipse(in: CGRect(x: cx - 4, y: cy - 4, width: 8, height: 8))
         }
     }
 
     private func drawStones(_ ctx: CGContext, _ board: Board,
                             _ sc: ScoringInfo?, _ showDead: Bool, _ sprites: Sprites) {
-        for p in POINTS {
+        for p in boardPoints {
             let v = board.c[p]
             guard v == 1 || v == 2 else { continue }
-            let coord = CGPoint(x: M + CGFloat(px(p)) * STEP, y: M + CGFloat(py(p)) * STEP)
+            let coord = CGPoint(x: gridMargin + CGFloat(px(p)) * gridStep, y: gridMargin + CGFloat(py(p)) * gridStep)
             let dead = showDead && sc?.dead.contains(p) == true
             let alpha: CGFloat = dead ? 0.45 : 1.0
 
@@ -297,7 +297,7 @@ final class GobanView: UIView {
         ctx.setStrokeColor(accentRed.cgColor)
         ctx.setLineWidth(2.5)
         for p in sc.score.seki {
-            let coord = CGPoint(x: M + CGFloat(px(p)) * STEP, y: M + CGFloat(py(p)) * STEP)
+            let coord = CGPoint(x: gridMargin + CGFloat(px(p)) * gridStep, y: gridMargin + CGFloat(py(p)) * gridStep)
             ctx.strokeEllipse(in: CGRect(x: coord.x - 6, y: coord.y - 6, width: 12, height: 12))
         }
     }
@@ -311,7 +311,7 @@ final class GobanView: UIView {
             ctx.setStrokeColor(lineColor.cgColor)
             ctx.setLineWidth(1)
             for p in points {
-                let coord = CGPoint(x: M + CGFloat(px(p)) * STEP, y: M + CGFloat(py(p)) * STEP)
+                let coord = CGPoint(x: gridMargin + CGFloat(px(p)) * gridStep, y: gridMargin + CGFloat(py(p)) * gridStep)
                 let rect = CGRect(x: coord.x - 9, y: coord.y - 9, width: 18, height: 18)
                 let path = UIBezierPath(roundedRect: rect, cornerRadius: 2)
                 ctx.addPath(path.cgPath)
@@ -322,14 +322,14 @@ final class GobanView: UIView {
 
     private func drawLastMove(_ ctx: CGContext, _ board: Board) {
         guard board.last > 0, board.c[board.last] == 1 || board.c[board.last] == 2 else { return }
-        let coord = CGPoint(x: M + CGFloat(px(board.last)) * STEP,
-                            y: M + CGFloat(py(board.last)) * STEP)
+        let coord = CGPoint(x: gridMargin + CGFloat(px(board.last)) * gridStep,
+                            y: gridMargin + CGFloat(py(board.last)) * gridStep)
         ctx.setFillColor(accentRed.cgColor)
         ctx.fillEllipse(in: CGRect(x: coord.x - 8, y: coord.y - 8, width: 16, height: 16))
     }
 
     private func drawHint(_ ctx: CGContext, _ p: Int) {
-        let coord = CGPoint(x: M + CGFloat(px(p)) * STEP, y: M + CGFloat(py(p)) * STEP)
+        let coord = CGPoint(x: gridMargin + CGFloat(px(p)) * gridStep, y: gridMargin + CGFloat(py(p)) * gridStep)
         ctx.setStrokeColor(accentRed.cgColor)
         ctx.setLineWidth(4)
         let dashPattern: [CGFloat] = [6, 5]

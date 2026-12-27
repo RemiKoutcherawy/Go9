@@ -17,10 +17,10 @@ public func makeRng(_ seed: UInt32) -> () -> Double {
     return { r.next() }
 }
 
-// MARK: - HANDICAP
+// MARK: - handicapStones
 
 /// Positions des pierres de handicap (coordonnées x, y sur le goban 9x9).
-public let HANDICAP: [Int: [(Int, Int)]] = [
+public let handicapStones: [Int: [(Int, Int)]] = [
     2: [(2, 6), (6, 2)],
     3: [(2, 6), (6, 2), (6, 6)],
     4: [(2, 2), (6, 2), (2, 6), (6, 6)],
@@ -35,13 +35,13 @@ public let HANDICAP: [Int: [(Int, Int)]] = [
 
 /// Place les pierres de handicap sur le plateau. Les blancs commencent.
 public func placeHandicap(_ b: inout Board, _ n: Int) {
-    let pts = HANDICAP[n] ?? []
+    let pts = handicapStones[n] ?? []
     for (x, y) in pts {
         let p = pt(x, y)
-        b.c[p] = BLACK
-        b.hash ^= ZOB[Int(BLACK) * SIZE + p]
+        b.c[p] = blackStone
+        b.hash ^= zobristTable[Int(blackStone) * cellCount + p]
     }
-    if !pts.isEmpty { b.turn = WHITE }
+    if !pts.isEmpty { b.turn = whiteStone }
 }
 
 // MARK: - replay
@@ -53,7 +53,7 @@ public func replay(_ moves: [Int], _ stones: Int = 0) -> (Board, Set<Int32>) {
     placeHandicap(&b, stones)
     var history = Set<Int32>([b.hash])
     for m in moves {
-        if !play(&b, m) { play(&b, PASS) }
+        if !play(&b, m) { play(&b, passMove) }
         history.insert(b.hash)
     }
     return (b, history)

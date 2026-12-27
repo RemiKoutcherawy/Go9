@@ -9,20 +9,20 @@ Aucune dépendance externe, tout tourne sur l'appareil.
 ios/GoEngine/
 ├── Package.swift              # Swift Package Manager
 ├── Sources/GoEngine/
-│   ├── Constants.swift        # Constantes, POINTS, ZOB, horloge
+│   ├── Constants.swift        # Constantes, boardPoints, zobristTable, horloge
 │   ├── Board.swift            # struct Board, pt/px/py
 │   ├── Rules.swift            # countLibs, groupOf, removeGroup, play, wouldBeLegal, isEyeish, isSelfAtari
-│   ├── Setup.swift            # makeRng (xorshift32), HANDICAP, placeHandicap, replay
+│   ├── Setup.swift            # makeRng (xorshift32), handicapStones, placeHandicap, replay
 │   ├── LifeDeath.swift        # bensonAlive, sekiStones, deadStones
 │   ├── Score.swift            # territoryScore (japonais), estimateScore
 │   ├── Tactical.swift         # captureMove, escapeMove, tactical (échelles)
 │   ├── Analyze.swift          # analyze (chaînes/armées/régions/yeux), suggest (coups motivés)
 │   ├── FastBoard.swift        # Plateau en bitboards UInt128 : chaînes, libertés, atari, playoutMove
 │   ├── MCTS.swift             # Arbre compact, search, estimateOwnership, CancelToken
-│   ├── Genmove.swift          # genmove, urgentReply, safeUrgent, STRENGTHS
+│   ├── Genmove.swift          # genmove, urgentReply, safeUrgent, engineStrengths
 │   └── API.swift              # answer(), levelSetup(), LEVEL_*
 ├── Tests/GoEngineTests/
-│   ├── Block1Tests.swift      # Règles : capture, suicide, ko, handicap, parité ZOB+RNG
+│   ├── Block1Tests.swift      # Règles : capture, suicide, ko, handicap, parité zobristTable+RNG
 │   ├── Block2Tests.swift      # Score, seki, Benson, échelles, armées, suggest
 │   ├── Block3Tests.swift      # MCTS : genmove, abandon, passes, pierres mortes
 │   ├── Block4Tests.swift      # API : levelSetup, answer (analyse/hint/move)
@@ -57,7 +57,7 @@ let analyseResult = answer(analyseReq)
 // analyseResult = .analyse(ownership: [Float])
 
 // Configuration de niveau
-let setup = levelSetup(0)  // LevelSetup(level: 0, kyu: 12, human: BLACK, stones: 4, komi: 0.5, ...)
+let setup = levelSetup(0)  // LevelSetup(level: 0, kyu: 12, human: blackStone, stones: 4, komi: 0.5, ...)
 ```
 
 ## Tests

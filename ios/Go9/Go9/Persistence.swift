@@ -28,8 +28,8 @@ enum Persistence {
     /// Migration v2 -> v3 : seuls showScore, showDead et stats sont repris.
     static func loadPrefs() -> GamePrefs {
         if let blob = load() {
-            let level = max(LEVEL_FLOOR, min(LEVEL_CEIL, blob.level))
-            let force = FORCES.indices.contains(blob.force) ? blob.force : 0
+            let level = max(minLevel, min(maxLevel, blob.level))
+            let force = forceChoices.indices.contains(blob.force) ? blob.force : 0
             return GamePrefs(
                 level: level,
                 force: force,
@@ -44,7 +44,7 @@ enum Persistence {
         if let oldData = UserDefaults.standard.data(forKey: oldKey),
            let old = try? JSONDecoder().decode(LegacyBlob.self, from: oldData) {
             return GamePrefs(
-                level: LEVEL_START,
+                level: startLevel,
                 force: 0,
                 language: .french,
                 showScore: old.showScore,
@@ -54,7 +54,7 @@ enum Persistence {
             )
         }
         return GamePrefs(
-            level: LEVEL_START,
+            level: startLevel,
             force: 0,
             language: .french,
             showScore: false,

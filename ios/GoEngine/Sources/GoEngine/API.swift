@@ -6,26 +6,26 @@ import Foundation
 
 // MARK: - Forces
 
-/// Force proposée au joueur, indépendante de son kyu ; strength est un indice dans STRENGTHS.
+/// Force proposée au joueur, indépendante de son kyu ; strength est un indice dans engineStrengths.
 public struct Force: Equatable, Sendable {
     public let label: String
     public let strength: Int
 }
 
-public let FORCES = [
+public let forceChoices = [
     Force(label: "Facile", strength: 1),
     Force(label: "Moyen", strength: 3),
     Force(label: "Fort", strength: 7)
 ]
-public let FORCE_START = 1
+public let defaultForce = 1
 
 // MARK: - Constantes de niveau
 
 /// Niveaux 0 à 9, de 12 à 3 kyu : le joueur a Noir jusqu'à 8 kyu, Blanc ensuite.
 /// Noir reçoit de 4 à 0 pierres, puis de 0 à 4.
-public let LEVEL_FLOOR = 0
-public let LEVEL_START = 0
-public let LEVEL_CEIL = 9
+public let minLevel = 0
+public let startLevel = 0
+public let maxLevel = 9
 
 // MARK: - LevelSetup
 
@@ -41,14 +41,14 @@ public struct LevelSetup: Equatable {
 /// Configure le niveau de jeu : kyu, couleur du joueur, handicap et komi.
 /// Une pierre de handicap : Noir joue le premier coup, sans komi. Le komi de 6,5 ne vaut qu'à égalité.
 public func levelSetup(_ level: Int) -> LevelSetup {
-    let lv = max(LEVEL_FLOOR, min(LEVEL_CEIL, level))
+    let lv = max(minLevel, min(maxLevel, level))
     let kyu = 12 - lv
-    let human = lv <= 4 ? BLACK : WHITE
+    let human = lv <= 4 ? blackStone : whiteStone
     let stones = lv <= 4 ? 4 - lv : lv - 5
     let handicap = stones > 0 ? " · \(stones) pierre\(stones > 1 ? "s" : "") de handicap" : ""
     return LevelSetup(
         level: lv, kyu: kyu, human: human, stones: stones, komi: stones > 0 ? 0.5 : 6.5,
-        label: "\(kyu) kyu · vous jouez \(human == BLACK ? "Noir" : "Blanc")\(handicap)"
+        label: "\(kyu) kyu · vous jouez \(human == blackStone ? "Noir" : "Blanc")\(handicap)"
     )
 }
 
@@ -126,7 +126,7 @@ public func answer(_ req: AnswerRequest, quick: Bool = false) -> AnswerResult {
     let result = genmove(board, GenmoveOptions(
         komi: req.komi,
         level: req.level,
-        timeMs: quick ? 700 : MOVE_TIME,
+        timeMs: quick ? 700 : moveTimeLimit,
         seed: req.seed,
         history: history
     ))

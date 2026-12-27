@@ -17,8 +17,8 @@ final class Block1Tests: XCTestCase {
     /// Équivalent de `mk` en JS : construit un plateau avec pierres noires/blanches posées.
     private func mk(_ bl: [(Int, Int)], _ wh: [(Int, Int)], _ turn: UInt8) -> Board {
         var b = Board()
-        for (x, y) in bl { b.c[pt(x, y)] = BLACK }
-        for (x, y) in wh { b.c[pt(x, y)] = WHITE }
+        for (x, y) in bl { b.c[pt(x, y)] = blackStone }
+        for (x, y) in wh { b.c[pt(x, y)] = whiteStone }
         b.turn = turn
         b.moves = 10
         return b
@@ -31,7 +31,7 @@ final class Block1Tests: XCTestCase {
         var b = Board()
         seq(&b, [(1, 0), (0, 0), (0, 1)])
         XCTAssertEqual(b.c[pt(0, 0)], 0)
-        XCTAssertEqual(b.caps[Int(BLACK)], 1)
+        XCTAssertEqual(b.caps[Int(blackStone)], 1)
         XCTAssertFalse(play(&b, pt(0, 0)), "suicide refusé")
     }
 
@@ -50,12 +50,12 @@ final class Block1Tests: XCTestCase {
     func testPlaceHandicap() {
         var b = Board()
         placeHandicap(&b, 5)
-        XCTAssertEqual(b.turn, WHITE)
-        XCTAssertEqual(b.c[pt(4, 4)], BLACK)
+        XCTAssertEqual(b.turn, whiteStone)
+        XCTAssertEqual(b.c[pt(4, 4)], blackStone)
         XCTAssertEqual(b.moves, 0, "les pierres de handicap ne sont pas des coups")
     }
 
-    // MARK: - Tests de parité internes (ZOB, RNG, pt/px/py)
+    // MARK: - Tests de parité internes (zobristTable, RNG, pt/px/py)
 
     /// Vérifie que la table Zobrist Swift est identique à celle générée par le JS.
     /// Les valeurs de référence sont générées par core/test/zob_dump.js (Deno).
@@ -65,9 +65,9 @@ final class Block1Tests: XCTestCase {
         let url = Bundle.module.url(forResource: "zob_reference", withExtension: "json", subdirectory: "Resources")!
         let data = try Data(contentsOf: url)
         let reference = try JSONDecoder().decode([Int32].self, from: data)
-        XCTAssertEqual(ZOB.count, reference.count, "taille de la table ZOB")
-        for i in 0..<ZOB.count {
-            XCTAssertEqual(ZOB[i], reference[i], "ZOB[\(i)] diffère")
+        XCTAssertEqual(zobristTable.count, reference.count, "taille de la table ZOB")
+        for i in 0..<zobristTable.count {
+            XCTAssertEqual(zobristTable[i], reference[i], "ZOB[\(i)] diffère")
         }
     }
 
@@ -93,7 +93,7 @@ final class Block1Tests: XCTestCase {
 
     /// Vérifie pt/px/py contre les valeurs JS.
     func testPointConversion() {
-        // pt(x, y) = (y+1)*W + x + 1, px(p) = p%W - 1, py(p) = floor(p/W) - 1
+        // pt(x, y) = (y+1)*rowStride + x + 1, px(p) = p%rowStride - 1, py(p) = floor(p/rowStride) - 1
         XCTAssertEqual(pt(0, 0), 12)
         XCTAssertEqual(pt(4, 4), 60)
         XCTAssertEqual(pt(8, 8), 108)
@@ -104,7 +104,7 @@ final class Block1Tests: XCTestCase {
         XCTAssertEqual(px(pt(8, 8)), 8)
         XCTAssertEqual(py(pt(8, 8)), 8)
         // aller-retour pour tous les points
-        for p in POINTS {
+        for p in boardPoints {
             XCTAssertEqual(pt(px(p), py(p)), p, "aller-retour pt/px/py pour \(p)")
         }
     }
@@ -113,17 +113,17 @@ final class Block1Tests: XCTestCase {
     func testWouldBeLegalAndIsEyeish() {
         var b = Board()
         // Point vide au centre : légal
-        XCTAssertTrue(wouldBeLegal(b, pt(4, 4), BLACK))
+        XCTAssertTrue(wouldBeLegal(b, pt(4, 4), blackStone))
         // Après y avoir joué, plus légal
         XCTAssertTrue(play(&b, pt(4, 4)))
-        XCTAssertFalse(wouldBeLegal(b, pt(4, 4), WHITE))
+        XCTAssertFalse(wouldBeLegal(b, pt(4, 4), whiteStone))
 
         // isEyeish : un point entouré de pierres amies est un œil
         var b2 = Board()
         for (x, y) in [(3, 4), (5, 4), (4, 3), (4, 5)] {
-            b2.c[pt(x, y)] = BLACK
+            b2.c[pt(x, y)] = blackStone
         }
-        XCTAssertTrue(isEyeish(b2, pt(4, 4), BLACK))
-        XCTAssertFalse(isEyeish(b2, pt(4, 4), WHITE))
+        XCTAssertTrue(isEyeish(b2, pt(4, 4), blackStone))
+        XCTAssertFalse(isEyeish(b2, pt(4, 4), whiteStone))
     }
 }

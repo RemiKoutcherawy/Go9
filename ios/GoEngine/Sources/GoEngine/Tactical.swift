@@ -30,7 +30,7 @@ func captureMove(_ b: Board, _ p: Int, _ depth: Int, _ budget: inout Int) -> Int
 
     for m in groupOf(b, p).libs {
         var t = b
-        if !play(&t, m) || t.c[p] == EMPTY { continue }
+        if !play(&t, m) || t.c[p] == emptyCell { continue }
         if escapeMove(t, p, depth - 1, &budget) == 0 { return m }
     }
     return 0
@@ -50,7 +50,7 @@ func escapeMove(_ b: Board, _ p: Int, _ depth: Int, _ budget: inout Int) -> Int 
 
     var cands = g.libs
     for s in g.stones {
-        for d in DIRS {
+        for d in orthogonalSteps {
             if b.c[s + d] != 3 - col { continue }
             let l = countLibs(b, s + d, 2)
             if l.count == 1 { cands.append(l.point) }
@@ -58,7 +58,7 @@ func escapeMove(_ b: Board, _ p: Int, _ depth: Int, _ budget: inout Int) -> Int 
     }
     for m in cands {
         var t = b
-        if !play(&t, m) || t.c[p] == EMPTY { continue }
+        if !play(&t, m) || t.c[p] == emptyCell { continue }
         let l = countLibs(t, p, 3).count
         if l >= 3 || (l == 2 && captureMove(t, p, depth - 1, &budget) == 0) { return m }
     }

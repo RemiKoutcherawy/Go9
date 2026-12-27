@@ -95,7 +95,7 @@ struct Arena {
     }
 }
 func fastPrior(_ f: FastBoard, _ p: Int, _ tac: Bits, _ kn: SuggestResult?) -> (Double, Int) {
-    if p == PASS { return f.moves > 30 ? (0.5, 10) : (0.1, 20) }
+    if p == passMove { return f.moves > 30 ? (0.5, 10) : (0.1, 20) }
     if let kn {
         if let k = kn.map[p] { return (k.value, k.weight) }
         if kn.pen[p] != nil { return (0.08, 40) }
@@ -107,7 +107,7 @@ func fastPrior(_ f: FastBoard, _ p: Int, _ tac: Bits, _ kn: SuggestResult?) -> (
     let x = px(p)
     let y = py(p)
     if (x == 0 || y == 0 || x == 8 || y == 8) && f.moves < 20 { v -= 0.15; wgt += 10 }
-    if f.last > PASS && abs(px(f.last) - x) + abs(py(f.last) - y) <= 2 { v += 0.1; wgt += 5 }
+    if f.last > passMove && abs(px(f.last) - x) + abs(py(f.last) - y) <= 2 { v += 0.1; wgt += 5 }
     return (max(0.02, min(0.98, v)), wgt)
 }
 func fastExpand(_ a: inout Arena, _ i: Int, _ f: FastBoard, _ root: Board?, _ history: Set<Int32>?, _ kn: SuggestResult?) {
@@ -124,7 +124,7 @@ func fastExpand(_ a: inout Arena, _ i: Int, _ f: FastBoard, _ root: Board?, _ hi
         let (v, w) = fastPrior(f, p, tac, kn)
         a.add(FastNode(pw: v * Double(w), pn: Int16(w), move: UInt8(p), color: f.turn))
     }
-    let (v, w) = fastPrior(f, PASS, tac, kn)
+    let (v, w) = fastPrior(f, passMove, tac, kn)
     a.add(FastNode(pw: v * Double(w), pn: Int16(w), move: 0, color: f.turn))
     a.ptr[i].first = Int32(first)
     a.ptr[i].count = UInt8(a.count - first)
@@ -174,12 +174,12 @@ public func search(_ root0: Board, _ opts: SearchOptions) -> SearchResult {
         @inline(__always) func record(_ p: Int) {
             let bp = t.bit[p]
             if (amafB | amafW) & bp != 0 { return }
-            if b.turn == BLACK { amafB |= bp } else { amafW |= bp }
+            if b.turn == blackStone { amafB |= bp } else { amafW |= bp }
         }
         @inline(__always) func descend() {
             i = a.select(i)
             let p = Int(a.ptr[i].move)
-            if p == PASS { b.pass() } else { record(p); b.playLegal(p) }
+            if p == passMove { b.pass() } else { record(p); b.playLegal(p) }
             if depth == path.count { path.append(contentsOf: repeatElement(0, count: depth)) }
             path[depth] = i
             depth &+= 1
@@ -197,7 +197,7 @@ public func search(_ root0: Board, _ opts: SearchOptions) -> SearchResult {
         while b.passes < 2 && limit > 0 {
             limit &-= 1
             let p = b.playoutMove(&rng)
-            if p == PASS { b.pass() } else { record(p); b.playLegal(p) }
+            if p == passMove { b.pass() } else { record(p); b.playLegal(p) }
         }
         let db = dilate(b.black)
         let dw = dilate(b.white)
@@ -207,7 +207,7 @@ public func search(_ root0: Board, _ opts: SearchOptions) -> SearchResult {
         whiteTally.add(ow)
         let score = capDiff + (ob & ~root.black).nonzeroBitCount - (ow & ~root.white).nonzeroBitCount
             - (root.black & ~ob).nonzeroBitCount + (root.white & ~ow).nonzeroBitCount
-        let winner: UInt8 = Double(score) - opts.komi > 0 ? BLACK : WHITE
+        let winner: UInt8 = Double(score) - opts.komi > 0 ? blackStone : whiteStone
         for d in 0..<depth {
             let nd = a.ptr + path[d]
             nd.pointee.n &+= 1
@@ -215,7 +215,7 @@ public func search(_ root0: Board, _ opts: SearchOptions) -> SearchResult {
             let first = Int(nd.pointee.first)
             if first < 0 { continue }
             let col = 3 - nd.pointee.color
-            let hits = col == BLACK ? amafB : amafW
+            let hits = col == blackStone ? amafB : amafW
             let won: Int32 = col == winner ? 1 : 0
             for k in first..<(first + Int(nd.pointee.count)) {
                 let ch = a.ptr + k
@@ -226,8 +226,8 @@ public func search(_ root0: Board, _ opts: SearchOptions) -> SearchResult {
         }
         done += 1
     }
-    var ownership = [Float](repeating: 0, count: SIZE)
-    for p in POINTS {
+    var ownership = [Float](repeating: 0, count: cellCount)
+    for p in boardPoints {
         ownership[p] = Float(Double(blackTally.at(p) - whiteTally.at(p)) / Double(max(1, done)))
     }
     let first = Int(a.ptr[0].first)

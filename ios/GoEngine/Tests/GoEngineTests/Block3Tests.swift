@@ -29,8 +29,8 @@ final class Block3Tests: XCTestCase {
 
     private func mk(_ bl: [(Int, Int)], _ wh: [(Int, Int)], _ turn: UInt8) -> Board {
         var b = Board()
-        for (x, y) in bl { b.c[pt(x, y)] = BLACK }
-        for (x, y) in wh { b.c[pt(x, y)] = WHITE }
+        for (x, y) in bl { b.c[pt(x, y)] = blackStone }
+        for (x, y) in wh { b.c[pt(x, y)] = whiteStone }
         b.turn = turn
         b.moves = 10
         return b
@@ -64,8 +64,8 @@ final class Block3Tests: XCTestCase {
         let r = genmove(b, GenmoveOptions(
             komi: 6.5, level: 4, seed: 3, history: Set([b.hash])
         ))
-        XCTAssertTrue(r.move == PASS || wouldBeLegal(b, r.move, b.turn))
-        XCTAssertEqual(r.ownership.count, SIZE)
+        XCTAssertTrue(r.move == passMove || wouldBeLegal(b, r.move, b.turn))
+        XCTAssertEqual(r.ownership.count, cellCount)
         XCTAssertTrue(r.chance! >= 0 && r.chance! <= 1, "chances du coup joué")
         XCTAssertNotNil(r.reason)
     }
@@ -84,18 +84,18 @@ final class Block3Tests: XCTestCase {
     func testPassAfterPassWhenNothingUseful() {
         var b = Board()
         for y in 0..<9 {
-            for x in 0..<4 { b.c[pt(x, y)] = BLACK }
+            for x in 0..<4 { b.c[pt(x, y)] = blackStone }
         }
         for y in 0..<9 {
-            for x in 5..<9 { b.c[pt(x, y)] = WHITE }
+            for x in 5..<9 { b.c[pt(x, y)] = whiteStone }
         }
-        b.turn = BLACK
+        b.turn = blackStone
         b.moves = 40
-        XCTAssertTrue(play(&b, PASS))
+        XCTAssertTrue(play(&b, passMove))
         let r = genmove(b, GenmoveOptions(
             komi: 0.5, level: 4, playouts: 200, timeMs: 1500, seed: 9, history: Set([b.hash])
         ))
-        XCTAssertEqual(r.move, PASS)
+        XCTAssertEqual(r.move, passMove)
     }
 
     /// Transcrit : Deno.test("l'ordinateur abandonne s'il est trop en retard")
@@ -110,12 +110,12 @@ final class Block3Tests: XCTestCase {
 
         // Abandon quand le score est perdu
         var b = Board()
-        for y in 0..<9 { b.c[pt(4, y)] = BLACK }
+        for y in 0..<9 { b.c[pt(4, y)] = blackStone }
         for y in 3..<6 {
-            b.c[pt(7, y)] = WHITE
-            b.c[pt(8, y)] = WHITE
+            b.c[pt(7, y)] = whiteStone
+            b.c[pt(8, y)] = whiteStone
         }
-        b.turn = WHITE
+        b.turn = whiteStone
         b.moves = 30
         let r = genmove(b, GenmoveOptions(
             komi: 0.5, level: 0, playouts: 250, timeMs: 1500, seed: 5, history: Set([b.hash])
@@ -131,7 +131,7 @@ final class Block3Tests: XCTestCase {
 
     /// Transcrit : Deno.test("après deux passes, les pierres mortes sont retirées du score")
     func testDeadStonesRemovedAfterTwoPasses() {
-        for turn in [BLACK, WHITE] {
+        for turn in [blackStone, whiteStone] {
             let b = place(
                 column("E") + ["B8", "B6", "B4", "B2"],
                 column("F") + ["C7", "C3"],
@@ -153,8 +153,8 @@ final class Block3Tests: XCTestCase {
 
     /// Transcrit : Deno.test("après une passe, la capture vise la bonne liberté")
     func testCaptureAfterPassTargetsRightLiberty() {
-        var b = place(["B8", "A7", "B6", "D7", "E7"], ["B7", "H2"], WHITE)
-        XCTAssertTrue(play(&b, PASS))
+        var b = place(["B8", "A7", "B6", "D7", "E7"], ["B7", "H2"], whiteStone)
+        XCTAssertTrue(play(&b, passMove))
         let r = genmove(b, GenmoveOptions(
             komi: 6.5, level: 5, playouts: 200, timeMs: 20000, seed: 3
         ))
@@ -168,11 +168,11 @@ final class Block3Tests: XCTestCase {
                 var b = Board()
                 placeHandicap(&b, stones)
                 if stones > 0 { XCTAssertTrue(play(&b, at("C5"))) }
-                XCTAssertTrue(play(&b, PASS))
+                XCTAssertTrue(play(&b, passMove))
                 let r = genmove(b, GenmoveOptions(
                     komi: stones > 0 ? 0.5 : 6.5, level: 0, playouts: 400, timeMs: 20000, seed: seed
                 ))
-                XCTAssertNotEqual(r.move, PASS)
+                XCTAssertNotEqual(r.move, passMove)
             }
         }
     }
@@ -187,7 +187,7 @@ final class Block3Tests: XCTestCase {
         for (y, row) in rows.enumerated() {
             for (x, ch) in row.enumerated() {
                 if ch != "." {
-                    b.c[pt(x, y)] = ch == "X" ? BLACK : WHITE
+                    b.c[pt(x, y)] = ch == "X" ? blackStone : whiteStone
                 }
             }
         }
@@ -203,7 +203,7 @@ final class Block3Tests: XCTestCase {
         var b = place(
             ["B9", "B8", "A8", "C8", "D8", "D7", "D6", "C5", "D4", "B4"],
             ["C9", "F8", "F7", "F6", "F4", "G5", "F3", "D2"],
-            BLACK
+            blackStone
         )
         b.c[at("D9")] = 0
         b.moves = 24
@@ -218,13 +218,13 @@ final class Block3Tests: XCTestCase {
         var b = place(
             column("E") + ["B9", "A8", "B7", "C7", "D8"],
             column("F") + ["B8"],
-            WHITE
+            whiteStone
         )
         b.moves = 40
-        XCTAssertTrue(play(&b, PASS))
+        XCTAssertTrue(play(&b, passMove))
         let r = genmove(b, GenmoveOptions(
             komi: 6.5, level: 5, playouts: 2000, timeMs: 20000, seed: 3
         ))
-        XCTAssertEqual(r.move, PASS)
+        XCTAssertEqual(r.move, passMove)
     }
 }
