@@ -6,7 +6,7 @@ kotlin {
 }
 dependencies {
     testImplementation(kotlin("test-junit"))
-    testImplementation("junit:junit:4.13.2")
+    testImplementation(libs.junit)
 }
 tasks.test {
     useJUnit()
