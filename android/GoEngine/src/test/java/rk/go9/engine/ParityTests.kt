@@ -16,17 +16,17 @@ class ParityTests {
     @Test
     fun parityWithJs() {
         val parity = JsonParser(resource("parity_games.json")).parse().obj()
-        val games = parity["games"]!!.arr()
+        val games = parity.getValue("games").arr()
         assertEquals(20, games.size)
         var totalTurns = 0
         for ((gameIndex, gameValue) in games.withIndex()) {
             val game = gameValue.obj()
-            val seed = game["seed"]!!.long().toInt()
-            val level = game["level"]!!.int()
-            val stones = game["stones"]!!.int()
-            val komi = game["komi"]!!.double()
-            val expectedMoves = game["moves"]!!.arr().map { it.int() }
-            val resignAt = game["resignAt"]!!.int()
+            val seed = game.getValue("seed").long().toInt()
+            val level = game.getValue("level").int()
+            val stones = game.getValue("stones").int()
+            val komi = game.getValue("komi").double()
+            val expectedMoves = game.getValue("moves").arr().map { it.int() }
+            val resignAt = game.getValue("resignAt").int()
             val movesSoFar = mutableListOf<Int>()
             for (turn in expectedMoves.indices) {
                 val result = answer(AnswerRequest(kind = "move", moves = movesSoFar.toList(), komi = komi, level = level, stones = stones, seed = seed))

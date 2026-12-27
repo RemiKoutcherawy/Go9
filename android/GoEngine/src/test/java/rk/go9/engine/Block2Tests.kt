@@ -3,7 +3,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
-import kotlin.test.assertTrue
 class Block2Tests {
     @Test
     fun japaneseScore() {
@@ -23,11 +22,11 @@ class Block2Tests {
         val own = DoubleArray(SIZE)
         for (p in POINTS) own[p] = if (px(p) < 4) 0.8 else if (px(p) > 4) -0.8 else 0.1
         val open = territoryScore(b, emptySet(), 6.5, own)
-        assertEquals(35, open.territory[BLACK]!!.size)
-        assertEquals(35, open.territory[WHITE]!!.size)
+        assertEquals(35, open.territory.getValue(BLACK).size)
+        assertEquals(35, open.territory.getValue(WHITE).size)
         val strict = territoryScore(b, emptySet(), 6.5)
-        assertEquals(0, strict.territory[BLACK]!!.size)
-        assertEquals(0, strict.territory[WHITE]!!.size)
+        assertEquals(0, strict.territory.getValue(BLACK).size)
+        assertEquals(0, strict.territory.getValue(WHITE).size)
     }
     @Test
     fun seki() {
@@ -38,9 +37,9 @@ class Block2Tests {
         )
         val t = territoryScore(b, emptySet(), 6.5)
         assertEquals(6, t.seki.size)
-        assertFalse(t.territory[BLACK]!!.contains(pt(0, 0)))
-        assertFalse(t.territory[WHITE]!!.contains(pt(0, 0)))
-        assertEquals(81 - 13 - 2, t.territory[WHITE]!!.size)
+        assertFalse(t.territory.getValue(BLACK).contains(pt(0, 0)))
+        assertFalse(t.territory.getValue(WHITE).contains(pt(0, 0)))
+        assertEquals(81 - 13 - 2, t.territory.getValue(WHITE).size)
     }
     @Test
     fun bensonAlive() {

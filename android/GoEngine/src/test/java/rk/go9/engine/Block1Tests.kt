@@ -38,8 +38,8 @@ class Block1Tests {
     @Test
     fun rngParity() {
         val reference = JsonParser(resource("rng_reference.json")).parse().obj()
-        val seeds = reference["seeds"]!!.arr()
-        val sequences = reference["sequences"]!!.arr()
+        val seeds = reference.getValue("seeds").arr()
+        val sequences = reference.getValue("sequences").arr()
         for (index in seeds.indices) {
             val rng = makeRng(seeds[index].long())
             val expected = sequences[index].arr()

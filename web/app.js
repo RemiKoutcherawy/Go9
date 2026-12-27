@@ -145,7 +145,14 @@ import { TEXTS, pickLanguage } from "./i18n.js";
     try {
       const w = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
       w.onmessage = e => { const r = pending.get(e.data.id); pending.delete(e.data.id); r?.(e.data); };
-      w.onerror = () => { worker = null; analyst = null; for (const [, r] of pending) r({ move: 0, ownership: null }); pending.clear(); };
+      w.onerror = () => {
+        worker = null;
+        analyst = null;
+        for (const [, r] of pending) {
+          r({ move: 0, ownership: null });
+        }
+        pending.clear();
+      };
       return w;
     } catch { return null; }
   };

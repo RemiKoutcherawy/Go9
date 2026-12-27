@@ -62,9 +62,6 @@ enum L10n {
     static var byResign: String { current == .french ? "par abandon" : "by resignation" }
     static func points(_ n: Double) -> String {
         let formatted = String(n).replacingOccurrences(of: ".", with: current == .french ? "," : ".")
-        if current == .french {
-            return "\(formatted) point\(n >= 2 ? "s" : "")"
-        }
         return "\(formatted) point\(n >= 2 ? "s" : "")"
     }
     static var congratulations: String {
@@ -85,8 +82,8 @@ enum L10n {
 
     // MARK: Options
 
-    static var options: String { current == .french ? "Options" : "Options" }
-    static var score: String { current == .french ? "Score" : "Score" }
+    static var options: String { "Options" }
+    static var score: String { "Score" }
     static var deadStones: String { current == .french ? "Pierres mortes" : "Dead stones" }
     static var computer: String { current == .french ? "Ordinateur" : "Computer" }
     static var forceChangeNote: String {
@@ -113,7 +110,7 @@ enum L10n {
 
     static var territory: String { current == .french ? "Territoire" : "Territory" }
     static var prisoners: String { current == .french ? "Prisonniers" : "Prisoners" }
-    static var komi: String { current == .french ? "Komi" : "Komi" }
+    static var komi: String { "Komi" }
     static var total: String { current == .french ? "Total" : "Total" }
     static var black: String { current == .french ? "Noir" : "Black" }
     static var white: String { current == .french ? "Blanc" : "White" }
@@ -128,7 +125,7 @@ enum L10n {
             : "Score: Black \(b), White \(w)."
     }
 
-    static var scorePending: String { current == .french ? "Score…" : "Score…" }
+    static var scorePending: String { "Score…" }
 
     // MARK: Hint / advice
 
