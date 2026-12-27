@@ -5,9 +5,9 @@ android {
     namespace = "rk.go9"
     compileSdk = 37
     defaultConfig {
-        applicationId = "RK.Go9"
+        applicationId = "rk.go9"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0"
     }

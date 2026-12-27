@@ -30,3 +30,8 @@ build/
 /android/native/
 /android/workers/
 /android/wrapper/
+
+# Clé de signature
+*.jks
+*.keystore
+keystore.properties
