@@ -48,19 +48,6 @@ public struct GenmoveOptions {
     public var history: Set<Int32>?
     public var knowledge: Bool?
     public var resign: Bool?
-
-    public init(komi: Double? = nil, level: Int? = nil, playouts: Int? = nil,
-                timeMs: Double? = nil, seed: UInt32? = nil, history: Set<Int32>? = nil,
-                knowledge: Bool? = nil, resign: Bool? = nil) {
-        self.komi = komi
-        self.level = level
-        self.playouts = playouts
-        self.timeMs = timeMs
-        self.seed = seed
-        self.history = history
-        self.knowledge = knowledge
-        self.resign = resign
-    }
 }
 
 public struct GenmoveResult {
@@ -232,7 +219,8 @@ public func genmove(_ board: Board, _ opts: GenmoveOptions) -> GenmoveResult {
             return makeResult(move: urg)
         }
         let dame = { (p: Int) -> Bool in
-            var bl = false, wh = false
+            var bl = false
+            var wh = false
             for i in 0..<4 {
                 let v = board.c[p + DIRS[i]]
                 if v == BLACK { bl = true }

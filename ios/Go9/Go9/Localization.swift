@@ -111,7 +111,7 @@ enum L10n {
     static var territory: String { current == .french ? "Territoire" : "Territory" }
     static var prisoners: String { current == .french ? "Prisonniers" : "Prisoners" }
     static var komi: String { "Komi" }
-    static var total: String { current == .french ? "Total" : "Total" }
+    static var total: String { "Total" }
     static var black: String { current == .french ? "Noir" : "Black" }
     static var white: String { current == .french ? "Blanc" : "White" }
     static var accept: String { current == .french ? "Accepter" : "Accept" }
@@ -169,9 +169,7 @@ enum L10n {
     /// Label de niveau localisé, construit à partir des valeurs numériques
     /// de LevelSetup (le moteur retourne un label en français).
     static func levelLabel(setup: LevelSetup) -> String {
-        let colorName = setup.human == BLACK
-            ? (current == .french ? "Noir" : "Black")
-            : (current == .french ? "Blanc" : "White")
+        let colorName = setup.human == BLACK ? black : white
         if current == .french {
             let handicap = setup.stones > 0
                 ? " · \(setup.stones) pierre\(setup.stones > 1 ? "s" : "") de handicap"

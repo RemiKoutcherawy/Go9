@@ -327,7 +327,7 @@ public func analyze(_ b: Board) -> Analysis {
 /// Suggère des coups motivés par l'analyse statique.
 /// Retourne une map point -> suggestion, une map de pénalités, et l'analyse.
 public func suggest(_ b: Board) -> SuggestResult {
-    let A = analyze(b)
+    let analysis = analyze(b)
     let col = b.turn
     let opp: UInt8 = 3 - col
     var map: [Int: Suggestion] = [:]
@@ -346,7 +346,7 @@ public func suggest(_ b: Board) -> SuggestResult {
     }
 
     // Coups tactiques : captures, échelles, saves
-    for g in A.chains {
+    for g in analysis.chains {
         let t = g.tac
         let big = min(0.12, Double(g.stones.count) * 0.03)
         if t.status == "safe" { continue }
@@ -369,20 +369,20 @@ public func suggest(_ b: Board) -> SuggestResult {
         var theirs = Set<Int>()
         for d in DIRS {
             let v = b.c[p + d]
-            if v == col { mine.insert(Int(A.aid[p + d])) }
-            else if v == opp { theirs.insert(Int(A.aid[p + d])) }
+            if v == col { mine.insert(Int(analysis.aid[p + d])) }
+            else if v == opp { theirs.insert(Int(analysis.aid[p + d])) }
         }
-        if mine.count >= 2 && mine.contains(where: { A.armies[$0].code <= 3 }) {
+        if mine.count >= 2 && mine.contains(where: { analysis.armies[$0].code <= 3 }) {
             add(p, "connect", 0.62, 10)
         }
-        if theirs.count >= 2 && theirs.contains(where: { A.armies[$0].code <= 4 })
+        if theirs.count >= 2 && theirs.contains(where: { analysis.armies[$0].code <= 4 })
             && !isSelfAtari(b, p, col, &scratch) {
             add(p, "cut", 0.6, 10)
         }
     }
 
     // Yeux vitaux et fuites
-    for a in A.armies {
+    for a in analysis.armies {
         if a.code < 2 || a.code > 4 { continue }
         for r in a.regions {
             if r.pts.count < 3 || r.pts.count > 6 { continue }
@@ -415,5 +415,5 @@ public func suggest(_ b: Board) -> SuggestResult {
     // Retirer les pénalités des points qui ont une suggestion
     for p in map.keys { pen.removeValue(forKey: p) }
 
-    return SuggestResult(map: map, pen: pen, analysis: A)
+    return SuggestResult(map: map, pen: pen, analysis: analysis)
 }

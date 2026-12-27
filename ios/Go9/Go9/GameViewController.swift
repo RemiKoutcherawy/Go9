@@ -365,8 +365,8 @@ final class GameViewController: UIViewController {
         vc.onAccept = { [weak self] in
             guard let self = self, let sc = self.S.scoring else { return }
             let margin = sc.score.margin
-            let winner: UInt8 = margin == 0 ? 0 : (margin > 0 ? 1 : 2)
-            self.finish(winner: winner, byResign: false)
+            let leader = margin > 0 ? BLACK : WHITE
+            self.finish(winner: margin == 0 ? 0 : leader, byResign: false)
         }
         vc.onDispute = { [weak self] in
             guard let self = self else { return }

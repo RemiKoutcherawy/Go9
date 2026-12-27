@@ -67,7 +67,8 @@ final class Block2Tests: XCTestCase {
         let b = mk([(2, 4)], [(6, 4)], BLACK)
         var own = [Double](repeating: 0, count: SIZE)
         for p in POINTS {
-            own[p] = px(p) < 4 ? 0.8 : px(p) > 4 ? -0.8 : 0.1
+            let side = px(p) < 4 ? 0.8 : -0.8
+            own[p] = px(p) == 4 ? 0.1 : side
         }
         let open = territoryScore(b, Set(), 6.5, own)
         XCTAssertEqual([open.territory[1]!.count, open.territory[2]!.count], [35, 35])
@@ -118,18 +119,18 @@ final class Block2Tests: XCTestCase {
 
     /// Transcrit : Deno.test("armées et yeux")
     func testArmiesAndEyes() {
-        let A = analyze(mk(
+        let ring = analyze(mk(
             [(1, 0), (1, 1), (0, 2), (1, 2), (2, 2), (3, 2), (3, 1), (3, 0)],
             [],
             WHITE
         ))
-        XCTAssertEqual(A.armies.count, 1)
-        XCTAssertEqual(A.armies[0].code, 6)
-        XCTAssertEqual(A.armies[0].eyes, 2)
+        XCTAssertEqual(ring.armies.count, 1)
+        XCTAssertEqual(ring.armies[0].code, 6)
+        XCTAssertEqual(ring.armies[0].eyes, 2)
 
-        let D = analyze(mk([(2, 2), (3, 3), (5, 2)], [], WHITE))
-        XCTAssertEqual(D.aid[pt(2, 2)], D.aid[pt(3, 3)])
-        XCTAssertNotEqual(D.aid[pt(2, 2)], D.aid[pt(5, 2)])
+        let links = analyze(mk([(2, 2), (3, 3), (5, 2)], [], WHITE))
+        XCTAssertEqual(links.aid[pt(2, 2)], links.aid[pt(3, 3)])
+        XCTAssertNotEqual(links.aid[pt(2, 2)], links.aid[pt(5, 2)])
     }
 
     /// Transcrit : Deno.test("coups motivés")

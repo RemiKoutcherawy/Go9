@@ -100,7 +100,9 @@ struct FastBoard {
     }
     func toBoard() -> Board {
         var b = Board()
-        for p in POINTS { b.c[p] = black & t.bit[p] != 0 ? BLACK : white & t.bit[p] != 0 ? WHITE : EMPTY }
+        for p in POINTS {
+            if black & t.bit[p] != 0 { b.c[p] = BLACK } else if white & t.bit[p] != 0 { b.c[p] = WHITE }
+        }
         b.ko = ko
         b.turn = turn
         b.last = last
@@ -297,4 +299,11 @@ struct FastBoard {
         return PASS
     }
 }
-@inline(__always) func step(_ i: Int) -> Int { i == 0 ? 1 : i == 1 ? -1 : i == 2 ? 11 : -11 }
+@inline(__always) func step(_ i: Int) -> Int {
+    switch i {
+    case 0: return 1
+    case 1: return -1
+    case 2: return 11
+    default: return -11
+    }
+}

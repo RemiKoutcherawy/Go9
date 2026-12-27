@@ -104,7 +104,8 @@ func fastPrior(_ f: FastBoard, _ p: Int, _ tac: Bits, _ kn: SuggestResult?) -> (
     var wgt = 10
     if tac & f.t.bit[p] != 0 { v = 0.9; wgt = 30 }
     if f.selfAtari(p) { v = 0.1; wgt = 30 }
-    let x = px(p), y = py(p)
+    let x = px(p)
+    let y = py(p)
     if (x == 0 || y == 0 || x == 8 || y == 8) && f.moves < 20 { v -= 0.15; wgt += 10 }
     if f.last > PASS && abs(px(f.last) - x) + abs(py(f.last) - y) <= 2 { v += 0.1; wgt += 5 }
     return (max(0.02, min(0.98, v)), wgt)
@@ -119,9 +120,7 @@ func fastExpand(_ a: inout Arena, _ i: Int, _ f: FastBoard, _ root: Board?, _ hi
         let p = low(m)
         m &= m &- 1
         if !f.legal(p) || f.eyeish(p) { continue }
-        if let history, var s = root {
-            if !play(&s, p) || history.contains(s.hash) { continue }
-        }
+        if let history, var s = root, !play(&s, p) || history.contains(s.hash) { continue }
         let (v, w) = fastPrior(f, p, tac, kn)
         a.add(FastNode(pw: v * Double(w), pn: Int16(w), move: UInt8(p), color: f.turn))
     }

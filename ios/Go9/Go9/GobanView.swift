@@ -124,7 +124,7 @@ final class GobanView: UIView {
 
     // MARK: - Drawing
 
-    override func draw(_ rect: CGRect) {
+    override func draw(_: CGRect) {
         guard let board = board else { return }
         let scale = min(bounds.width, bounds.height) / boardSize
         guard scale > 0 else { return }
