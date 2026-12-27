@@ -18,7 +18,7 @@ L’APK debug est produit dans `Go9/build/outputs/apk/debug/Go9-debug.apk`.
 ## Structure
 
 - `GoEngine/` : module Kotlin/JVM sans dépendance runtime. Port direct de `../web/core/engine.js`, y compris RNG xorshift32, table Zobrist, règles, lecture tactique, analyse, MCTS, score japonais et `answer()`.
-- `Go9/` : application Android, `applicationId = rk.go9`, nom `Go9`, minSdk 26, targetSdk/compileSdk 36.
+- `Go9/` : application Android, `applicationId = rk.go9`, nom `Go9`, minSdk 26, targetSdk/compileSdk 37.
 - `MainActivity.kt` : flux de jeu, coups, passes, annulation, abandon, conseil, contestation et progression 12→3 kyu.
 - `GobanView.kt` : goban Canvas dans le repère 520×520 du web, avec pierres, dernière pierre, mortes, territoires, seki et conseil.
 - `EngineClient.kt` : exécuteur unique pour tous les appels état du moteur, identifiants de requêtes et annulation.

@@ -4,7 +4,7 @@ import rk.go9.engine.BLACK
 import rk.go9.engine.FORCES
 import rk.go9.engine.LevelSetup
 enum class Language(val code: String, val displayName: String) {
-    FRENCH("fr", "French"),
+    FRENCH("fr", "Français"),
     ENGLISH("en", "English")
 }
 object L10n {
@@ -28,13 +28,16 @@ object L10n {
     val won get() = if (current == Language.FRENCH) "Gagné" else "Won"
     val lost get() = if (current == Language.FRENCH) "Perdu" else "Lost"
     val byResign get() = if (current == Language.FRENCH) "par abandon" else "by resignation"
-    val congratulations get() = if (current == Language.FRENCH) "Félicitations, vous avez terminé le parcours !" else "Congratulations, you've completed the path!"
+    val congratulations get() = if (current == Language.FRENCH) "Félicitations, vous avez terminé le jeu !" else "Congratulations, you've completed the game!"
     val options get() = "Options"
     val score get() = "Score"
     val deadStones get() = if (current == Language.FRENCH) "Pierres mortes" else "Dead stones"
     val computer get() = if (current == Language.FRENCH) "Ordinateur" else "Computer"
     val forceChangeNote get() = if (current == Language.FRENCH) "Un changement en cours de partie vaut pour la partie suivante." else "A change mid-game applies to the next game."
     val language get() = if (current == Language.FRENCH) "Langue" else "Language"
+    val privacyTitle get() = if (current == Language.FRENCH) "Politique de confidentialité de Go9" else "Go9 privacy policy"
+    val privacyText get() = if (current == Language.FRENCH) "Go9 ne collecte, ne transmet et ne partage aucune donnée.\nL'app ne contient ni publicité, ni outil de mesure d'audience, ni suivi, et ne se connecte pas à Internet."
+    else "Go9 does not collect, transmit or share any data.\nThe app contains no ads, no analytics and no tracking, and does not connect to the Internet."
     val close get() = if (current == Language.FRENCH) "Fermer" else "Close"
     val noGamesPlayed get() = if (current == Language.FRENCH) "Aucune partie jouée." else "No games played."
     val territory get() = if (current == Language.FRENCH) "Territoire" else "Territory"

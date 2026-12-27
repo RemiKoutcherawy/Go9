@@ -83,6 +83,10 @@ class OptionsDialog(
         scoreLineView.visibility = if (prefs.showScore && scoreLine != null) View.VISIBLE else View.GONE
         content.addView(scoreLineView)
         content.addView(textView(context, L10n.statsText(stats), 15f, muteColor))
+        val privacyTitle = textView(context, L10n.privacyTitle, 15f, inkColor, true)
+        privacyTitle.setPadding(0, context.dp(16), 0, 0)
+        content.addView(privacyTitle)
+        content.addView(textView(context, L10n.privacyText, 13f, muteColor))
         val scroll = ScrollView(context)
         scroll.addView(content, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         val dialog = AlertDialog.Builder(context).setView(scroll).setNegativeButton(L10n.close, null).create()
