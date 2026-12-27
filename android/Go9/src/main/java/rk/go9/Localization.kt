@@ -54,15 +54,14 @@ object L10n {
     fun blackWins(margin: Double) = if (current == Language.FRENCH) "Noir gagne de ${points(margin)}." else "Black wins by ${points(margin)}."
     fun whiteWins(margin: Double) = if (current == Language.FRENCH) "Blanc gagne de ${points(margin)}." else "White wins by ${points(margin)}."
     fun scoreLine(blackValue: Double, whiteValue: Double) = if (current == Language.FRENCH) "Score : Noir ${fmt(blackValue)}, Blanc ${fmt(whiteValue)}." else "Score: Black ${fmt(blackValue)}, White ${fmt(whiteValue)}."
+    private fun plural(count: Int) = if (count > 1) "s" else ""
     fun gamesPlayed(count: Int, wins: Int, ties: Int): String {
         if (current == Language.FRENCH) {
-            var text = "$count partie${if (count > 1) "s" else ""} jouée${if (count > 1) "s" else ""}, $wins victoire${if (wins > 1) "s" else ""}"
-            if (ties > 0) text += ", $ties égalité${if (ties > 1) "s" else ""}"
-            return "$text."
+            val draws = if (ties > 0) ", $ties égalité${plural(ties)}" else ""
+            return "$count partie${plural(count)} jouée${plural(count)}, $wins victoire${plural(wins)}$draws."
         }
-        var text = "$count game${if (count > 1) "s" else ""} played, $wins win${if (wins > 1) "s" else ""}"
-        if (ties > 0) text += ", $ties draw${if (ties > 1) "s" else ""}"
-        return "$text."
+        val draws = if (ties > 0) ", $ties draw${plural(ties)}" else ""
+        return "$count game${plural(count)} played, $wins win${plural(wins)}$draws."
     }
     fun statsText(stats: List<GameStat>): String {
         if (stats.isEmpty()) return noGamesPlayed

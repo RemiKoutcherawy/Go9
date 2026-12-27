@@ -127,6 +127,9 @@ fun play(b: Board, p: Int): Boolean {
     b.moves++
     return true
 }
+internal fun playOrPass(b: Board, p: Int) {
+    if (!play(b, p)) play(b, PASS)
+}
 fun wouldBeLegal(b: Board, p: Int, col: Int): Boolean {
     if (b.c[p] != EMPTY || p == b.ko) return false
     for (i in 0 until 4) {
@@ -152,14 +155,26 @@ fun isEyeish(b: Board, p: Int, col: Int): Boolean {
     }
     return bad + edge < 2
 }
-internal fun isSelfAtari(b: Board, p: Int, col: Int, scratch: Board): Boolean {
+internal fun countEmpty(b: Board, p: Int): Int {
     var empties = 0
     for (i in 0 until 4) if (b.c[p + DIRS[i]] == EMPTY) empties++
-    if (empties >= 2) return false
+    return empties
+}
+internal fun isSelfAtari(b: Board, p: Int, col: Int, scratch: Board): Boolean {
+    if (countEmpty(b, p) >= 2) return false
     scratch.copyFrom(b)
     scratch.turn = col
     if (!play(scratch, p)) return true
     return countLibs(scratch, p, 2) == 1 && groupSize >= 2
+}
+// Ajoute à out les prises de groupes opp en atari au contact des pierres données.
+private fun addCounterCaptures(b: Board, stones: List<Int>, opp: Int, out: MutableList<Int>) {
+    for (s in stones) {
+        for (j in 0 until 4) {
+            val r = s + DIRS[j]
+            if (b.c[r] == opp && countLibs(b, r, 2) == 1) out.add(lastLib)
+        }
+    }
 }
 internal fun tacticalMoves(b: Board, out: MutableList<Int>): MutableList<Int> {
     val col = b.turn
@@ -175,15 +190,8 @@ internal fun tacticalMoves(b: Board, out: MutableList<Int>): MutableList<Int> {
         if (b.c[q] != col || countLibs(b, q, 2) != 1) continue
         val g = groupOf(b, q)
         val esc = g.libs[0]
-        for (s in g.stones) {
-            for (j in 0 until 4) {
-                val r = s + DIRS[j]
-                if (b.c[r] == opp && countLibs(b, r, 2) == 1) out.add(lastLib)
-            }
-        }
-        var gain = 0
-        for (j in 0 until 4) if (b.c[esc + DIRS[j]] == EMPTY) gain++
-        if (gain >= 2) out.add(esc)
+        addCounterCaptures(b, g.stones, opp, out)
+        if (countEmpty(b, esc) >= 2) out.add(esc)
     }
     return out
 }
@@ -201,20 +209,29 @@ internal fun playoutMove(b: Board, rng: Rng, scratch: Board): Int {
     }
     return PASS
 }
+// Couleurs au contact de p : 0, BLACK, WHITE, ou 3 pour les deux.
+internal fun touchMask(c: IntArray, p: Int): Int {
+    var touch = 0
+    for (i in 0 until 4) {
+        val v = c[p + DIRS[i]]
+        if (isStone(v)) touch = touch or v
+    }
+    return touch
+}
+internal fun isStone(v: Int) = v == BLACK || v == WHITE
+internal fun colorSign(color: Int) = when (color) {
+    BLACK -> 1
+    WHITE -> -1
+    else -> 0
+}
 internal fun areaOwner(b: Board, own: IntArray): IntArray {
     for (p in POINTS) {
-        val v = b.c[p]
-        if (v == BLACK || v == WHITE) {
-            own[p] = v
+        if (b.c[p] != EMPTY) {
+            own[p] = b.c[p]
             continue
         }
-        var bl = 0
-        var wh = 0
-        for (i in 0 until 4) {
-            val n = b.c[p + DIRS[i]]
-            if (n == BLACK) bl = 1 else if (n == WHITE) wh = 1
-        }
-        own[p] = if (bl != 0 && wh == 0) BLACK else if (wh != 0 && bl == 0) WHITE else EMPTY
+        val touch = touchMask(b.c, p)
+        own[p] = if (touch == 3) EMPTY else touch
     }
     return own
 }
@@ -223,9 +240,9 @@ internal fun japaneseScore(rootC: IntArray, capDiff: Int, own: IntArray): Double
     for (p in POINTS) {
         val r = rootC[p]
         val o = own[p]
-        val v = if (o == BLACK) 1 else if (o == WHITE) -1 else 0
+        val v = colorSign(o)
         if (r == EMPTY) s += v
-        else if (o != r) s += v + if (r == BLACK) -1 else 1
+        else if (o != r) s += v - colorSign(r)
     }
     return s
 }

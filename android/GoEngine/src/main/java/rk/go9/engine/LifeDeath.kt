@@ -1,107 +1,83 @@
 package rk.go9.engine
-private data class BensonRegion(val pts: List<Int>, val nb: MutableSet<Int>)
-fun bensonAlive(board: Board, col: Int): MutableSet<Int> {
-    val c = board.c
-    val groups = linkedMapOf<Int, Group>()
-    val gid = IntArray(SIZE) { -1 }
-    val regions = mutableListOf<BensonRegion>()
+private class BensonGroup(val stones: List<Int>, val libs: Set<Int>)
+private class BensonRegion(val pts: List<Int>, val nb: Set<Int>)
+private fun bensonGroups(board: Board, col: Int, gid: IntArray): List<BensonGroup> {
+    val groups = mutableListOf<BensonGroup>()
     for (p in POINTS) {
-        if (c[p] != col || gid[p] >= 0) continue
+        if (board.c[p] != col || gid[p] >= 0) continue
         val g = groupOf(board, p)
-        val id = groups.size
-        for (s in g.stones) gid[s] = id
-        groups[id] = g
+        for (s in g.stones) gid[s] = groups.size
+        groups.add(BensonGroup(g.stones, g.libs.toSet()))
     }
-    val rid = IntArray(SIZE) { -1 }
-    for (p in POINTS) {
-        if (c[p] == col || rid[p] >= 0) continue
-        val pts = mutableListOf<Int>()
-        val st = mutableListOf(p)
-        val id = regions.size
-        rid[p] = id
-        while (st.isNotEmpty()) {
-            val q = st.removeAt(st.lastIndex)
-            pts.add(q)
-            for (d in DIRS) {
-                val r = q + d
-                if (c[r] != col && c[r] != EDGE && rid[r] < 0) {
-                    rid[r] = id
-                    st.add(r)
-                }
+    return groups
+}
+// Région sans pierre de col contenant p, avec les groupes de col qui la bordent.
+private fun bensonRegion(c: IntArray, col: Int, gid: IntArray, seen: BooleanArray, p: Int): BensonRegion {
+    val pts = mutableListOf<Int>()
+    val st = mutableListOf(p)
+    val nb = linkedSetOf<Int>()
+    seen[p] = true
+    while (st.isNotEmpty()) {
+        val q = st.removeAt(st.lastIndex)
+        pts.add(q)
+        for (d in DIRS) {
+            val r = q + d
+            if (c[r] == col) {
+                nb.add(gid[r])
+            } else if (c[r] != EDGE && !seen[r]) {
+                seen[r] = true
+                st.add(r)
             }
         }
-        val nb = linkedSetOf<Int>()
-        for (q in pts) {
-            for (d in DIRS) if (c[q + d] == col) nb.add(gid[q + d])
-        }
-        regions.add(BensonRegion(pts, nb))
     }
-    val live = regions.indices.toCollection(linkedSetOf())
-    var alive = groups.keys.toCollection(linkedSetOf())
-    while (true) {
-        for (i in live.toList()) if (regions[i].nb.any { !alive.contains(it) }) live.remove(i)
-        val vital = linkedMapOf<Int, Int>()
-        for (g in alive) vital[g] = 0
-        for (i in live) {
-            val r = regions[i]
-            for (g in r.nb) {
-                if (!alive.contains(g)) continue
-                val libs = groups[g]!!.libs.toCollection(linkedSetOf())
-                if (r.pts.all { q -> c[q] != EMPTY || libs.contains(q) }) vital[g] = vital[g]!! + 1
-            }
-        }
-        val next = alive.filter { vital[it]!! >= 2 }.toCollection(linkedSetOf())
-        if (next.size == alive.size) break
-        alive = next
-    }
-    val res = linkedSetOf<Int>()
-    for (g in alive) for (s in groups[g]!!.stones) res.add(s)
+    return BensonRegion(pts, nb)
+}
+fun bensonAlive(board: Board, col: Int): Set<Int> {
+    val c = board.c
+    val gid = IntArray(SIZE) { -1 }
+    val groups = bensonGroups(board, col, gid)
+    val seen = BooleanArray(SIZE)
+    var live = POINTS.toList().mapNotNull { p -> if (c[p] == col || seen[p]) null else bensonRegion(c, col, gid, seen, p) }
+    // Une région est vitale pour un groupe si tous ses points vides en sont des libertés.
+    fun isVital(r: BensonRegion, g: Int) = r.nb.contains(g) && r.pts.all { q -> c[q] != EMPTY || groups[g].libs.contains(q) }
+    var alive = groups.indices.toSet()
+    do {
+        val before = alive
+        live = live.filter { r -> before.containsAll(r.nb) }
+        alive = before.filter { g -> live.count { r -> isVital(r, g) } >= 2 }.toSet()
+    } while (alive.size != before.size)
+    return alive.flatMap { groups[it].stones }.toSet()
+}
+// Jouer col en p laisserait-il au plus une liberté, sans rien capturer ? b est remis en état.
+private fun isSekiSelfAtari(b: Board, p: Int, col: Int): Boolean {
+    b.c[p] = col
+    val captures = DIRS.any { d -> b.c[p + d] == 3 - col && countLibs(b, p + d, 1) == 0 }
+    val res = !captures && countLibs(b, p, 2) <= 1
+    b.c[p] = EMPTY
     return res
 }
-fun sekiStones(c: IntArray): MutableSet<Int> {
+fun sekiStones(c: IntArray): Set<Int> {
     val b = Board()
     System.arraycopy(c, 0, b.c, 0, SIZE)
     val seki = linkedSetOf<Int>()
-    fun selfAtari(p: Int, col: Int): Boolean {
-        b.c[p] = col
-        var ok = true
-        for (i in 0 until 4) {
-            if (!ok) break
-            val q = p + DIRS[i]
-            if (b.c[q] == 3 - col && countLibs(b, q, 1) == 0) ok = false
-        }
-        val res = ok && countLibs(b, p, 2) <= 1
-        b.c[p] = EMPTY
-        return res
-    }
     for (p in POINTS) {
-        if (c[p] != EMPTY) continue
-        var touch = 0
-        for (i in 0 until 4) {
-            val v = c[p + DIRS[i]]
-            if (v == BLACK || v == WHITE) touch = touch or v
-        }
-        if (touch != 3 || !selfAtari(p, BLACK) || !selfAtari(p, WHITE)) continue
-        for (i in 0 until 4) {
-            val q = p + DIRS[i]
-            if (c[q] == BLACK || c[q] == WHITE) for (s in groupOf(b, q).stones) seki.add(s)
-        }
+        if (c[p] != EMPTY || touchMask(c, p) != 3) continue
+        if (!isSekiSelfAtari(b, p, BLACK) || !isSekiSelfAtari(b, p, WHITE)) continue
+        for (d in DIRS) if (isStone(c[p + d])) seki.addAll(groupOf(b, p + d).stones)
     }
     return seki
 }
-fun deadStones(board: Board, ownership: DoubleArray): MutableSet<Int> {
+fun deadStones(board: Board, ownership: DoubleArray): Set<Int> {
     val dead = linkedSetOf<Int>()
-    val seen = linkedSetOf<Int>()
-    val safe = arrayOf<MutableSet<Int>?>(null, bensonAlive(board, BLACK), bensonAlive(board, WHITE))
+    val seen = hashSetOf<Int>()
+    val safe = bensonAlive(board, BLACK) + bensonAlive(board, WHITE)
     for (p in POINTS) {
         val v = board.c[p]
-        if ((v != BLACK && v != WHITE) || seen.contains(p)) continue
+        if (!isStone(v) || seen.contains(p)) continue
         val g = groupOf(board, p)
-        for (s in g.stones) seen.add(s)
-        var sum = 0.0
-        for (s in g.stones) sum += ownership[s]
-        val avg = sum / g.stones.size
-        if (!safe[v]!!.contains(p) && if (v == BLACK) avg < -0.3 else avg > 0.3) for (s in g.stones) dead.add(s)
+        seen.addAll(g.stones)
+        val avg = g.stones.sumOf { ownership[it] } / g.stones.size
+        if (!safe.contains(p) && avg * colorSign(v) < -0.3) dead.addAll(g.stones)
     }
     return dead
 }

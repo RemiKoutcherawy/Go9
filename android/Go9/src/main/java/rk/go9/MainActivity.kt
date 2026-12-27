@@ -296,29 +296,30 @@ class MainActivity : Activity() {
             }
             PlayValidation(latest, reason)
         }, { validation ->
-            if (isCurrent(serial, version)) {
-                thinking = false
-                board = validation.board
-                when (validation.reason) {
-                    "ok" -> {
-                        state.moves.add(p)
-                        state.hint = 0
-                        stateVersion++
-                        save()
-                        afterMove()
-                    }
-                    "ko" -> {
-                        statusLine(L10n.illegalKo)
-                        render()
-                    }
-                    "occupied", "turn" -> render()
-                    else -> {
-                        statusLine(L10n.illegalMove)
-                        render()
-                    }
-                }
-            }
+            if (isCurrent(serial, version)) applyHumanMove(p, validation)
         }, { fail(serial, version) })
+    }
+    private fun applyHumanMove(p: Int, validation: PlayValidation) {
+        thinking = false
+        board = validation.board
+        when (validation.reason) {
+            "ok" -> {
+                state.moves.add(p)
+                state.hint = 0
+                stateVersion++
+                save()
+                afterMove()
+            }
+            "ko" -> {
+                statusLine(L10n.illegalKo)
+                render()
+            }
+            "occupied", "turn" -> render()
+            else -> {
+                statusLine(L10n.illegalMove)
+                render()
+            }
+        }
     }
     private fun engineTurn() {
         if (state.over || state.scoring != null) return
@@ -335,25 +336,22 @@ class MainActivity : Activity() {
         val started = SystemClock.uptimeMillis()
         val request = AnswerRequest(kind = "genmove", moves = moves, komi = komi, level = strength, stones = stones, seed = EngineClient.makeSeed())
         engine.ask(request, { response ->
-            if (isCurrent(serial, version)) {
-                val result = (response.result as? AnswerResult.Move)?.result
-                if (result == null) {
-                    fail(serial, version)
-                } else {
-                    val delay = maxOf(0L, 280L - (SystemClock.uptimeMillis() - started))
-                    handler.postDelayed({
-                        if (isCurrent(serial, version)) {
-                            if (result.resign == true) {
-                                thinking = false
-                                finish(state.human, true)
-                            } else {
-                                validateEngineMove(result, serial, version, at, moves, stones)
-                            }
-                        }
-                    }, delay)
-                }
+            val result = (response.result as? AnswerResult.Move)?.result
+            if (result == null) {
+                fail(serial, version)
+            } else {
+                val delay = maxOf(0L, 280L - (SystemClock.uptimeMillis() - started))
+                handler.postDelayed({ if (isCurrent(serial, version)) applyEngineAnswer(result, serial, version, at, moves, stones) }, delay)
             }
         }, { fail(serial, version) })
+    }
+    private fun applyEngineAnswer(result: GenmoveResult, serial: Int, version: Int, at: Int, moves: List<Int>, stones: Int) {
+        if (result.resign == true) {
+            thinking = false
+            finish(state.human, true)
+        } else {
+            validateEngineMove(result, serial, version, at, moves, stones)
+        }
     }
     private fun validateEngineMove(result: GenmoveResult, serial: Int, version: Int, at: Int, moves: List<Int>, stones: Int) {
         engine.submit({
@@ -382,34 +380,33 @@ class MainActivity : Activity() {
         render()
         statusLine(L10n.twoPasses)
         engine.ask(AnswerRequest(kind = "analyse", moves = moves, komi = komi, level = state.strength, stones = stones, seed = EngineClient.makeSeed()), { response ->
-            if (isCurrent(serial, version)) {
-                val ownership = (response.result as? AnswerResult.Analyse)?.ownership
-                if (ownership == null) {
-                    fail(serial, version)
-                } else {
-                    engine.submit({
-                        val current = replay(moves, stones).b
-                        if (current.passes < 2) null else {
-                            val own = DoubleArray(SIZE) { ownership[it].toDouble() }
-                            val dead = deadStones(current, own)
-                            ScoreComputation(current, ScoringInfo(dead, territoryScore(current, dead, komi, own)))
-                        }
-                    }, { computed ->
-                        if (isCurrent(serial, version) && state.moves.size == at) {
-                            thinking = false
-                            if (computed == null) {
-                                afterMove()
-                            } else {
-                                board = computed.board
-                                state.scoring = computed.info
-                                render()
-                                showScoreDialog(computed.info)
-                            }
-                        }
-                    }, { fail(serial, version) })
-                }
+            val ownership = (response.result as? AnswerResult.Analyse)?.ownership
+            if (ownership == null) {
+                fail(serial, version)
+            } else if (isCurrent(serial, version)) {
+                engine.submit({ computeScore(moves, stones, komi, ownership) }, { computed ->
+                    if (isCurrent(serial, version) && state.moves.size == at) applyScore(computed)
+                }, { fail(serial, version) })
             }
         }, { fail(serial, version) })
+    }
+    private fun computeScore(moves: List<Int>, stones: Int, komi: Double, ownership: FloatArray): ScoreComputation? {
+        val current = replay(moves, stones).b
+        if (current.passes < 2) return null
+        val own = DoubleArray(SIZE) { ownership[it].toDouble() }
+        val dead = deadStones(current, own)
+        return ScoreComputation(current, ScoringInfo(dead, territoryScore(current, dead, komi, own)))
+    }
+    private fun applyScore(computed: ScoreComputation?) {
+        thinking = false
+        if (computed == null) {
+            afterMove()
+            return
+        }
+        board = computed.board
+        state.scoring = computed.info
+        render()
+        showScoreDialog(computed.info)
     }
     private fun showScoreDialog(info: ScoringInfo) {
         scoreDialog = ScoreDialog(this, info.score, state.komi, { acceptScore() }, { disputeScore() }).show()

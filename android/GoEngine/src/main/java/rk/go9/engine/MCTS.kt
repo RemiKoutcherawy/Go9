@@ -105,9 +105,38 @@ internal fun playout(b: Board, rng: Rng, scratch: Board, amaf: IntArray, own: In
         val col = b.turn
         val p = playoutMove(b, rng, scratch)
         if (p != PASS && amaf[p] == 0) amaf[p] = col
-        if (!play(b, p)) play(b, PASS)
+        playOrPass(b, p)
     }
     areaOwner(b, own)
+}
+private fun advance(b: Board, node: Node, amaf: IntArray, path: MutableList<Node>) {
+    playOrPass(b, node.move)
+    if (node.move != PASS && amaf[node.move] == 0) amaf[node.move] = node.color
+    path.add(node)
+}
+// Descend dans l'arbre en jouant sur b, puis ajoute un niveau à une feuille déjà visitée deux fois.
+private fun descend(root: Node, b: Board, scratch: Board, amaf: IntArray, path: MutableList<Node>) {
+    var node = root
+    path.add(node)
+    while (node.children != null && b.passes < 2) {
+        node = selectChild(node)
+        advance(b, node, amaf, path)
+    }
+    if (b.passes >= 2 || node.n < 2 || node.children != null) return
+    expand(node, b, scratch, null, if (root.kn != null && node.parent === root) suggest(b) else null)
+    advance(b, selectChild(node), amaf, path)
+}
+private fun backup(path: List<Node>, winner: Int, amaf: IntArray) {
+    for (nd in path) {
+        nd.n++
+        if (nd.color == winner) nd.w++
+        val children = nd.children ?: continue
+        for (ch in children) {
+            if (ch.move == PASS || amaf[ch.move] != ch.color) continue
+            ch.rn++
+            if (ch.color == winner) ch.rw++
+        }
+    }
 }
 fun search(root0: Board, opts: SearchOptions): SearchResult {
     val rng = Rng(opts.seed)
@@ -127,38 +156,11 @@ fun search(root0: Board, opts: SearchOptions): SearchResult {
         b.copyFrom(root0)
         amaf.fill(0)
         path.clear()
-        var node = root
-        path.add(node)
-        while (node.children?.isNotEmpty() == true) {
-            node = selectChild(node)
-            if (!play(b, node.move)) play(b, PASS)
-            if (node.move != PASS && amaf[node.move] == 0) amaf[node.move] = node.color
-            path.add(node)
-            if (b.passes >= 2) break
-        }
-        if (b.passes < 2 && node.n >= 2 && node.children == null) {
-            expand(node, b, scratch, null, if (root.kn != null && node.parent === root) suggest(b) else null)
-            if (node.children!!.isNotEmpty()) {
-                node = selectChild(node)
-                if (!play(b, node.move)) play(b, PASS)
-                if (node.move != PASS && amaf[node.move] == 0) amaf[node.move] = node.color
-                path.add(node)
-            }
-        }
+        descend(root, b, scratch, amaf, path)
         playout(b, rng, scratch, amaf, own)
         val score = japaneseScore(root0.c, capDiff, own) - opts.komi
-        for (p in POINTS) ownSum[p] = ownSum[p] + if (own[p] == BLACK) 1.0 else if (own[p] == WHITE) -1.0 else 0.0
-        val winner = if (score > 0) BLACK else WHITE
-        for (nd in path) {
-            nd.n++
-            if (nd.color == winner) nd.w++
-            val children = nd.children ?: continue
-            for (ch in children) {
-                if (ch.move == PASS || amaf[ch.move] != ch.color) continue
-                ch.rn++
-                if (ch.color == winner) ch.rw++
-            }
-        }
+        for (p in POINTS) ownSum[p] += colorSign(own[p]).toDouble()
+        backup(path, if (score > 0) BLACK else WHITE, amaf)
         done++
     }
     val ownership = FloatArray(SIZE)

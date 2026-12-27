@@ -15,21 +15,22 @@ internal fun captureMove(b: Board, p: Int, depth: Int): Int {
     }
     return 0
 }
+// Libertés du groupe, puis prises des groupes adverses en atari à son contact.
+private fun escapeCandidates(b: Board, g: Group): List<Int> {
+    val cands = g.libs.toMutableList()
+    for (s in g.stones) {
+        for (d in DIRS) {
+            if (b.c[s + d] == 3 - g.color && countLibs(b, s + d, 2) == 1) cands.add(lastLib)
+        }
+    }
+    return cands
+}
 internal fun escapeMove(b: Board, p: Int, depth: Int): Int {
-    val col = b.c[p]
     val g = groupOf(b, p)
     if (g.libs.size >= 3 || depth <= 0) return -1
     readBudget--
     if (readBudget < 0) return -1
-    val cands = g.libs.toMutableList()
-    for (s in g.stones) {
-        for (d in DIRS) {
-            if (b.c[s + d] != 3 - col) continue
-            val l = countLibs(b, s + d, 2)
-            if (l == 1) cands.add(lastLib)
-        }
-    }
-    for (m in cands) {
+    for (m in escapeCandidates(b, g)) {
         val t = b.clone()
         if (!play(t, m) || t.c[p] == EMPTY) continue
         val l = countLibs(t, p, 3)

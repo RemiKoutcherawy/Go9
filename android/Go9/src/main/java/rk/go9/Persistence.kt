@@ -95,6 +95,7 @@ object Persistence {
                 prefs.game = readGame(root.optJSONObject("game"))
                 return prefs
             } catch (_: Exception) {
+                // Sauvegarde illisible : on essaie l'ancien format, puis les valeurs par défaut.
             }
         }
         val old = store.getString(OLD_KEY, null)
@@ -103,6 +104,7 @@ object Persistence {
                 val root = JSONObject(old)
                 return GamePrefs(showScore = root.optBoolean("showScore", false), showDead = root.optBoolean("showDead", false), stats = readStats(root.optJSONArray("stats")))
             } catch (_: Exception) {
+                // Ancienne sauvegarde illisible : valeurs par défaut.
             }
         }
         return GamePrefs()

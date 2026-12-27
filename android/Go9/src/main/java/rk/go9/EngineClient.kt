@@ -17,6 +17,13 @@ class EngineClient {
     private val main = Handler(Looper.getMainLooper())
     private val sequence = AtomicInteger(0)
     private val active = ConcurrentHashMap<Int, CancelToken>()
+    // Rend la main au fil principal ; une requête annulée entre-temps reste sans suite.
+    private fun finish(id: Int, token: CancelToken, action: () -> Unit) {
+        main.post {
+            active.remove(id)
+            if (!token.isCancelled) action()
+        }
+    }
     private fun <T> enqueue(task: (Int, CancelToken) -> T, success: (Int, T) -> Unit, failure: (Int, Throwable) -> Unit): Int {
         val id = sequence.incrementAndGet()
         val token = CancelToken()
@@ -29,15 +36,9 @@ class EngineClient {
                 }
                 try {
                     val value = task(id, token)
-                    main.post {
-                        active.remove(id)
-                        if (!token.isCancelled) success(id, value)
-                    }
+                    finish(id, token) { success(id, value) }
                 } catch (error: Throwable) {
-                    main.post {
-                        active.remove(id)
-                        if (!token.isCancelled && error !is CancellationException) failure(id, error)
-                    }
+                    finish(id, token) { if (error !is CancellationException) failure(id, error) }
                 }
             }
         } catch (error: Throwable) {

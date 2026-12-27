@@ -59,6 +59,7 @@ class OptionsDialog(
                 if (ready) onForce(position)
             }
             override fun onNothingSelected(parent: AdapterView<*>?) {
+                // Une option reste toujours sélectionnée : rien à faire.
             }
         }
         content.addView(textView(context, L10n.forceChangeNote, 13f, muteColor))
@@ -74,6 +75,7 @@ class OptionsDialog(
                 if (ready) onLanguage(languages[position])
             }
             override fun onNothingSelected(parent: AdapterView<*>?) {
+                // Une option reste toujours sélectionnée : rien à faire.
             }
         }
         content.addView(textView(context, levelText, 15f, muteColor))

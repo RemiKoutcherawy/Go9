@@ -21,7 +21,7 @@ class Block3Tests {
         val r = genmove(b, GenmoveOptions(komi = 6.5, level = 4, seed = 3, history = linkedSetOf(b.hash)))
         assertTrue(r.move == PASS || wouldBeLegal(b, r.move, b.turn))
         assertEquals(SIZE, r.ownership.size)
-        assertTrue(r.chance!! >= 0.0 && r.chance!! <= 1.0)
+        assertTrue(r.chance!! in 0.0..1.0)
         assertTrue(r.reason != null)
     }
     @Test
