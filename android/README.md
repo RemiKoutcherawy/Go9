@@ -1,6 +1,13 @@
 # Go9 Android
 
-Port Android du jeu de Go 9×9, avec une application en vues programmatiques et un moteur Kotlin pur. L’application n’utilise aucun réseau et aucune bibliothèque runtime externe.
+Port Android du jeu de Go 9×9, avec un moteur Kotlin pur. L’application n’utilise aucun réseau et aucune bibliothèque.
+
+## Google Play
+
+https://play.google.com/store/apps/details?id=rk.go9
+
+## Assistance
+Une question ou un problème ? Ouvrez une [Pull request](https://github.com/RemiKoutcherawy/Go9/pulls).
 
 ## Compilation
 

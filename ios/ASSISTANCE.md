@@ -4,7 +4,7 @@ Jeu de Go 9×9 contre l'ordinateur, pour iPhone et iPad.
 
 ## Assistance
 
-Une question ou un problème ? Ouvrez une Pull request.
+Une question ou un problème ? Ouvrez une [Pull request](https://github.com/RemiKoutcherawy/Go9/pulls).
 
 ## Vidéos
 
